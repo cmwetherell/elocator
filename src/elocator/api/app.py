@@ -186,40 +186,28 @@ def get_complexity_score(fen: str) -> int:
 def read_root():
     return {
         "message": "Welcome to the Elocator API!",
+        "model": "elocator-v2",
     }
 
-@app.post("/complexity/")
-def get_complexity(request: ComplexityRequest):
-    '''Get the complexity score for a given FEN string.'''
-    response = {
-        "complexity_score": get_complexity_score(request.fen)
-    }
-    return response
+# The original 3-network ensemble, kept for comparison and rollback. Since 2026-12-07 the default
+# endpoints (/complexity/, /analyze-game/) serve Elocator v2 in the same response format.
+@app.post("/legacy/complexity/")
+def legacy_complexity(request: ComplexityRequest):
+    '''v1 complexity score (1-100) for a given FEN.'''
+    return {"complexity_score": get_complexity_score(request.fen), "model": "elocator-v1"}
 
-@app.post("/analyze-game/")
-def analyze_game(request: GameRequest):
-    '''Analyze a game for complexity scores and other metrics.'''
+@app.post("/legacy/analyze-game/")
+def legacy_analyze_game(request: GameRequest):
+    '''v1 complexity scores for every position of a PGN.'''
     headers, FENs = parse_pgn(request.pgn)
-    complexities = [get_complexity_score(fen) for fen in FENs]
-    # Stockfish eval removed for performance — uncomment to restore
-    # position_eval = analyze_positions(FENs)
-
-    game_headers = headers
-    game_analysis = [{
-        "fen": fen,
-        "complexity": complexity,
-        # "evaluation": eval_score
-    } for fen, complexity in zip(FENs, complexities)]
-
-    response = {
-        "gameHeaders": game_headers,
-        "positionAnalysis": game_analysis
+    return {
+        "model": "elocator-v1",
+        "gameHeaders": headers,
+        "positionAnalysis": [{"fen": fen, "complexity": get_complexity_score(fen)} for fen in FENs],
     }
-
-    return response
 
 # ---------------------------------------------------------------------------
-# Elocator v2 (additive; v1 above is unchanged). Expected Win% loss of the move a strong
+# Elocator v2 (the default model since 2026-12-07; the v1 ensemble above serves /legacy/ only). Expected Win% loss of the move a strong
 # human (OTB 2000+) plays, from the board alone, and its percentile among validation positions.
 # Models load in a background thread so v1 startup is not delayed; v2 requests wait for it.
 # ---------------------------------------------------------------------------
@@ -299,6 +287,33 @@ async def v2_analyze_game(request: GameRequest):
         "difficulty_percentile": r["difficulty_percentile"] if r else None,
     } for fen, r in zip(FENs, results)]
     return {"model": "elocator-v2", "gameHeaders": headers, "positionAnalysis": game_analysis}
+
+
+# Default endpoints: Elocator v2 in the original response format, so existing clients need no change.
+# complexity_score / complexity = v2 difficulty percentile (1-100). A position with no legal move
+# (checkmate, stalemate) has no move to get wrong and scores 1, the minimum.
+@app.post("/complexity/")
+async def get_complexity(request: ComplexityRequest):
+    '''Difficulty score (1-100) for a given FEN, plus v2's expected Win% loss.'''
+    r = (await run_in_threadpool(_v2_score, [request.fen]))[0]
+    return {"complexity_score": r["difficulty_percentile"] if r else 1,
+            "expected_loss": r["expected_loss"] if r else 0.0, "model": "elocator-v2"}
+
+
+@app.post("/analyze-game/")
+async def analyze_game(request: GameRequest):
+    '''Difficulty score (1-100) for every position of a PGN.'''
+    try:
+        headers, FENs = parse_pgn(request.pgn)
+    except Exception:
+        raise HTTPException(status_code=422, detail="could not parse PGN")
+    results = await run_in_threadpool(_v2_score, FENs)
+    return {
+        "model": "elocator-v2",
+        "gameHeaders": headers,
+        "positionAnalysis": [{"fen": fen, "complexity": r["difficulty_percentile"] if r else 1,
+                              "expected_loss": r["expected_loss"] if r else 0.0} for fen, r in zip(FENs, results)],
+    }
 
 if __name__ == "__main__":
     import uvicorn

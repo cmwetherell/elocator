@@ -109,13 +109,27 @@ def client():
     return TestClient(app)
 
 
-def test_v1_unchanged(client):
+def test_legacy_v1_unchanged(client):
     for fen, score in V1_COMPLEXITY.items():
-        r = client.post("/complexity/", json={"fen": fen})
-        assert r.status_code == 200 and r.json() == {"complexity_score": score}, (fen, r.json())
-    r = client.post("/analyze-game/", json={"pgn": PGN}).json()
-    assert set(r) == {"gameHeaders", "positionAnalysis"}
-    assert [p["complexity"] for p in r["positionAnalysis"]] == V1_GAME
+        r = client.post("/legacy/complexity/", json={"fen": fen})
+        assert r.status_code == 200 and r.json() == {"complexity_score": score, "model": "elocator-v1"}, (fen, r.json())
+    r = client.post("/legacy/analyze-game/", json={"pgn": PGN}).json()
+    assert r["model"] == "elocator-v1" and [p["complexity"] for p in r["positionAnalysis"]] == V1_GAME
+
+
+def test_default_endpoints_serve_v2_in_v1_format(client, scorer):
+    """pawnalyze reads complexity_score (number) and positionAnalysis[].{fen, complexity}: keep those."""
+    for fen in V1_COMPLEXITY:
+        r = client.post("/complexity/", json={"fen": fen}).json()
+        assert r["complexity_score"] == scorer.score([fen])[0]["difficulty_percentile"] and r["model"] == "elocator-v2"
+        assert isinstance(r["complexity_score"], int) and 1 <= r["complexity_score"] <= 100
+    g = client.post("/analyze-game/", json={"pgn": PGN}).json()
+    pa = g["positionAnalysis"]
+    assert g["gameHeaders"]["White"] == "A" and len(pa) == len(V1_GAME)
+    assert all(isinstance(p["complexity"], int) and 1 <= p["complexity"] <= 100 for p in pa)
+    assert pa[-1]["complexity"] == 1  # final checkmate: no move to choose
+    assert [p["complexity"] for p in pa[:-1]] == [x["difficulty_percentile"] for x in scorer.score([p["fen"] for p in pa[:-1]])]
+    assert client.post("/complexity/", json={"fen": "garbage"}).status_code == 422
 
 
 def test_v2_endpoints(client, scorer):
