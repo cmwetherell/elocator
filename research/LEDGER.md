@@ -481,3 +481,17 @@ Shared rules for the 2026-12 model search:
   than the deployed model's (final_reg1_x_nnens13 scored on split_v2 val); among them pick the highest VAL Spearman. If none
   qualifies, deploy the highest-VAL-Spearman candidate whose val deviance is within 0.5% of the deployed model's and say so.
   Test is looked at once, after the choice, and reported with paired bootstrap CIs vs the deployed model.
+
+### EXP-20261207-paper-baselines: baselines and data scaling for the paper, on split_v2 (pre-registered)
+- Every baseline is retrained on split_v2 (SF19 labels, dedup + weights) with the final recipe's selection rule (trees
+  chosen by val Spearman; lr 0.05) so that the paper's table uses one dataset and one label set: simple9 (63 leaves),
+  board42, board74, maia53. Scaling arms (all 127 columns, lr 0.05, up to 2,500 trees): 25% and 50% random shares of
+  train, and the original positions only (934K rows, no new or opening positions), against gbm2_lr05 (all rows).
+- Prediction: with the tree count no longer cut short, test Spearman rises with data (25% < 50% < 100%), and
+  original-only is below 100% by more than the paired-bootstrap noise (~0.003). If it does not, the paper says more
+  data does not help ranking for this model family.
+- Result (test, SF19 labels; trees by val Spearman, lr 0.05, cap 2,500, val Spearman still creeping up at the cap in every
+  arm): 25% of train (437K) 0.2504, 50% (874K) 0.2537, 100% (1.75M, gbm2_lr05) 0.2549, original positions only (934K)
+  0.2550. Prediction failed: original-only is not below 100%. Ranking saturates near 0.9M positions for this model
+  family; the 812K new positions help deviance/Pearson only for the deviance-stopped model. Paper reports it that way.
+  Baselines on split_v2: simple9 0.1440, board42 0.1991, board74 0.2149, maia53 0.2321.
