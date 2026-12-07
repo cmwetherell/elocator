@@ -218,6 +218,88 @@ def analyze_game(request: GameRequest):
 
     return response
 
+# ---------------------------------------------------------------------------
+# Elocator v2 (additive; v1 above is unchanged). Expected Win% loss of the move a strong
+# human (OTB 2000+) plays, from the board alone, and its percentile among validation positions.
+# Models load in a background thread so v1 startup is not delayed; v2 requests wait for it.
+# ---------------------------------------------------------------------------
+import threading
+sys.path.append(str(Path(__file__).resolve().parents[2]))  # make `elocator` importable when run from api/
+from fastapi.concurrency import run_in_threadpool
+
+_v2 = {"scorer": None, "error": None, "ready": threading.Event()}
+
+
+def _load_v2():
+    try:
+        from elocator.v2 import Scorer
+        t0 = time.time()
+        _v2["scorer"] = Scorer()
+        logger.info(f"Elocator v2 loaded in {time.time() - t0:.1f}s")
+    except Exception as e:  # v1 keeps serving if v2 cannot load
+        logger.exception("Elocator v2 failed to load")
+        _v2["error"] = repr(e)
+    finally:
+        _v2["ready"].set()
+
+
+threading.Thread(target=_load_v2, name="elocator-v2-loader", daemon=True).start()
+
+
+def _v2_scorer():
+    if not _v2["ready"].wait(timeout=120) or _v2["scorer"] is None:
+        raise HTTPException(status_code=503, detail=f"Elocator v2 model unavailable: {_v2['error'] or 'still loading'}")
+    return _v2["scorer"]
+
+
+def _v2_score(fens):
+    from elocator.v2 import InvalidFEN
+    try:
+        return _v2_scorer().score(fens)
+    except InvalidFEN as e:
+        raise HTTPException(status_code=422, detail=str(e))
+
+
+@app.get("/v2/")
+def v2_info():
+    '''Elocator v2 status and the provenance summary of its artifacts.'''
+    s = _v2["scorer"]
+    m = s.manifest if s else {}
+    return {
+        "model": "elocator-v2",
+        "status": "ready" if s else ("error" if _v2["error"] else "loading"),
+        "target": m.get("target"),
+        "ledger_ids": m.get("ledger_ids"),
+        "harness_test_metrics": {k: m["harness_test_metrics"][k] for k in ("spearman", "pearson", "lift", "rmse", "mae")} if m else None,
+    }
+
+
+@app.post("/v2/complexity/")
+async def v2_complexity(request: ComplexityRequest):
+    '''Expected Win% loss (0-100 scale) and difficulty percentile (1-100) for one FEN.'''
+    result = (await run_in_threadpool(_v2_score, [request.fen]))[0]
+    if result is None:
+        raise HTTPException(status_code=422, detail="position has no legal moves (checkmate or stalemate)")
+    return {**result, "model": "elocator-v2"}
+
+
+@app.post("/v2/analyze-game/")
+async def v2_analyze_game(request: GameRequest):
+    '''Per-position v2 outputs for every position of a PGN (same input and layout as /analyze-game/).
+
+    Positions with no legal move (a final checkmate or stalemate) get null outputs.'''
+    try:
+        headers, FENs = parse_pgn(request.pgn)
+    except Exception:
+        raise HTTPException(status_code=422, detail="could not parse PGN")
+    results = await run_in_threadpool(_v2_score, FENs)
+    game_analysis = [{
+        "fen": fen,
+        "expected_loss": r["expected_loss"] if r else None,
+        "difficulty_percentile": r["difficulty_percentile"] if r else None,
+    } for fen, r in zip(FENs, results)]
+    return {"model": "elocator-v2", "gameHeaders": headers, "positionAnalysis": game_analysis}
+
 if __name__ == "__main__":
     import uvicorn
     import argparse
