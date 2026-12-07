@@ -1,8 +1,12 @@
 # Use an official Python runtime as a parent image
 FROM python:3.11-slim
 
+# libgomp1: OpenMP runtime needed by LightGBM (Elocator v2)
+RUN apt-get update && apt-get install -y --no-install-recommends libgomp1 \
+    && rm -rf /var/lib/apt/lists/*
+
 # Install Poetry
-RUN pip install poetry
+RUN pip install --no-cache-dir poetry
 
 # Set the working directory in the container to /app
 WORKDIR /app
@@ -16,23 +20,16 @@ RUN poetry config virtualenvs.create false
 
 # Install dependencies using Poetry, respecting the lock file
 RUN poetry install --no-interaction --no-ansi --only main --no-root
-RUN pip3 install torch --index-url https://download.pytorch.org/whl/cpu
+# torch CPU, pinned to the version the v2 models were validated with
+RUN pip3 install --no-cache-dir torch==2.8.0 --index-url https://download.pytorch.org/whl/cpu
 
-# Install curl and other necessary tools (if not already installed)
-RUN apt-get update && apt-get install -y \
-    curl \
-    tar \
-    && rm -rf /var/lib/apt/lists/*
-
-# Download Stockfish 18 and install to /usr/local/bin/stockfish
-RUN curl -sL https://github.com/official-stockfish/Stockfish/releases/download/sf_18/stockfish-ubuntu-x86-64-avx2.tar -o /tmp/stockfish.tar \
-    && cd /tmp && tar xf stockfish.tar \
-    && cp /tmp/stockfish/stockfish-ubuntu-x86-64-avx2 /usr/local/bin/stockfish \
-    && chmod +x /usr/local/bin/stockfish \
-    && rm -rf /tmp/stockfish /tmp/stockfish.tar
+# Stockfish is no longer installed: the API stopped calling it (game analysis is model-only).
 
 # Copy your source code into the container
 COPY src/ /app/
+
+# Fail the build if any v2 artifact is missing or corrupted (sha256 in MANIFEST.json)
+RUN python -c "from elocator.v2.scorer import verify_artifacts; print('v2 artifacts verified:', verify_artifacts())"
 
 # Expose port 8000 to access the FastAPI application
 EXPOSE 8000
