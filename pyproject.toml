@@ -17,6 +17,7 @@ fastapi = "^0.109.2"
 jsonify = "^0.5"
 matplotlib = "^3.10.0"
 seaborn = "^0.13.2"
+lightgbm = ">=4.5,<5"
 
 
 [[tool.poetry.source]]
@@ -27,6 +28,8 @@ priority = "explicit"
 
 [tool.poetry.group.dev.dependencies]
 torch = "^2.2.0"
+pytest = "^9.2.0"
+httpx = ">=0.26,<0.28"
 
 [build-system]
 requires = ["poetry-core"]

@@ -1,0 +1,70 @@
+{
+ "args": {
+  "name": "nn_r_aux1_noflip_e4",
+  "arch": "resnet",
+  "planes": "full",
+  "feats": "both",
+  "loss": "tweedie",
+  "ch": 128,
+  "blocks": 6,
+  "d": 256,
+  "layers": 6,
+  "epochs": 4,
+  "bs": 1024,
+  "lr": 0.001,
+  "wd": 0.05,
+  "drop": 0.2,
+  "aux_w": 1.0,
+  "hflip": 0,
+  "frac": 1.0,
+  "seed": 0,
+  "ema": 0.999,
+  "amp": 1,
+  "data": "/opt/w/data",
+  "out": "/opt/w/out",
+  "max_steps": 0,
+  "frame": "stm",
+  "pool": "spatial",
+  "offset": 0
+ },
+ "n_train": 945828,
+ "params": 2534187,
+ "device": "cuda",
+ "epochs": [
+  {
+   "epoch": 1,
+   "train_loss": 6.987054189046224,
+   "sec": 36.60257601737976,
+   "val_spearman": 0.18963395541302958,
+   "val_pearson": 0.11224859179002121,
+   "val_lift": 3.2053072452545166
+  },
+  {
+   "epoch": 2,
+   "train_loss": 6.68328062693278,
+   "sec": 74.31049084663391,
+   "val_spearman": 0.19931008271071257,
+   "val_pearson": 0.10073515486939101,
+   "val_lift": 3.1535260677337646
+  },
+  {
+   "epoch": 3,
+   "train_loss": 6.5853062470753985,
+   "sec": 112.11377096176147,
+   "val_spearman": 0.21631318229894636,
+   "val_pearson": 0.1295941819437366,
+   "val_lift": 3.6444220542907715
+  },
+  {
+   "epoch": 4,
+   "train_loss": 6.508052640491062,
+   "sec": 149.7942943572998,
+   "val_spearman": 0.22509348643882038,
+   "val_pearson": 0.17305935658397484,
+   "val_lift": 4.7143354415893555
+  }
+ ],
+ "best_val_spearman": 0.22509348643882038,
+ "best_epoch": 4,
+ "minutes": 2.5253171881039935
+}

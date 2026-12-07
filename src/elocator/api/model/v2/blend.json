@@ -1,0 +1,25 @@
+{
+ "members": [
+  "gbm_v3m_reg1",
+  "nn_ens13"
+ ],
+ "coef": [
+  0.1703920141769764,
+  0.09623496255487725
+ ],
+ "intercept": 0.7437499517222904,
+ "mu": [
+  1.1631579153819445,
+  1.1790132808635871
+ ],
+ "sd": [
+  0.36749765372968374,
+  0.34325332166921
+ ],
+ "formula": "pred = expm1(intercept + sum_i coef_i * (log1p(max(p_i, 0)) - mu_i) / sd_i)",
+ "check": {
+  "max_abs_diff_val": 2.2322291926002436e-07,
+  "max_abs_diff_test": 3.214568442544419e-07,
+  "reference": "research/harness/preds/final_reg1_x_nnens13.npz"
+ }
+}

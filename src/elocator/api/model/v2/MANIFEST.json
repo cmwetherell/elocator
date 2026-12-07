@@ -1,0 +1,301 @@
+{
+ "model": "elocator-v2",
+ "built": "2026-12-06 17:49 PST",
+ "target": "expected Win% loss of the move a strong human (OTB 2000+) plays, from the board alone; label Win% = 50 + 50*(2/(1+10^(-cp/400)) - 1), Stockfish depth 20 / 10 s",
+ "ledger_ids": [
+  "EXP-20261206-gbm-v3",
+  "EXP-20261206-maia2",
+  "EXP-20261206-nn-search"
+ ],
+ "pipeline": [
+  "feats_v3 (74 board features) + Maia-2 rapid features (53) -> LightGBM gbm_v3m_reg1",
+  "13-member ResNet ensemble nn_ens13 (geometric mean)",
+  "ridge blend on log1p scale (blend.json)",
+  "isotonic calibration to Win% points (calibration.json)",
+  "difficulty_percentile 1-100 against VAL (percentiles.json)"
+ ],
+ "board_only": "FEN normalized to its first 4 fields + ' 0 1'; move counters never read",
+ "data": {
+  "source": "data/eval_d20_t10s/train_dedup_final.jsonl",
+  "split": "research/harness/split_v1.npz",
+  "src_sha256": "be52a762c3729aa71ac0bd7a3659e8f04b3de87bfd3f8f8c0f708448fdbe316b",
+  "n_train": 945828,
+  "n_val": 118228,
+  "n_test": 118230
+ },
+ "harness_test_metrics": {
+  "name": "final_reg1_x_nnens13",
+  "time": "2026-12-06 17:41",
+  "notes": "ridge(1.0) on log1p(y), val-fit, val-standardized log preds of ['gbm_v3m_reg1', 'nn_ens13']; coef [0.17, 0.096] intercept 0.744; standardization mu [1.1632, 1.179] sd [0.3675, 0.3433]",
+  "spearman": 0.2620258886505996,
+  "pearson": 0.22867245963314153,
+  "lift": 7.941329336987861,
+  "d1": 0.6480080943922862,
+  "d10": 5.146045690603062,
+  "rmse": 5.517427632568978,
+  "mae": 2.8989324600438904,
+  "tweedie": 4.111779748469065,
+  "calib_err_decile": 0.06629574885095568,
+  "rmse_const": 5.663315962045194,
+  "mae_zero": 2.538194278947813,
+  "tweedie_const": 4.543609882129448,
+  "ref": "v1_deployed",
+  "d_spearman_ci": [
+   0.1138185565992047,
+   0.12282151429781828
+  ],
+  "d_pearson_ci": [
+   0.06782718122363293,
+   0.07873599045653285
+  ]
+ },
+ "files": {
+  "LICENSE_maia2.txt": {
+   "sha256": "dad60c955a91b9d9dfdf998a975adddd5dbb273671788293841a259558219610",
+   "bytes": 1063,
+   "what": "Maia-2 MIT license (github.com/CSSLab/maia2 main), kept with the redistributed weights"
+  },
+  "blend.json": {
+   "sha256": "b5413dc331b35c4fc3ecf4fc80d03c10f350a0f9d309532672b7e507d8a2e9df",
+   "bytes": 519,
+   "ledger": "EXP-20261206-nn-search / EXP-20261206-gbm-v3 (results.jsonl row final_reg1_x_nnens13)",
+   "what": "ridge(1.0) on log1p(y), refit on VAL to full precision (ledger notes are rounded)"
+  },
+  "calibration.json": {
+   "sha256": "916bbd1639fd6ab33f0a09e613c33de8e4c4f97dcbd8b40d7119153bde6c4b02",
+   "bytes": 5055,
+   "ledger": "harness.unit_metrics",
+   "what": "125 isotonic thresholds"
+  },
+  "gbm_feature_names.json": {
+   "sha256": "e31559c3dfdb08d665e51b4bb084d0df85637cb58dd236172e43726bd57b6ce1",
+   "bytes": 1809,
+   "ledger": "EXP-20261206-gbm-v3",
+   "source": "research/gbm_search/out/feats_v3m.names.json",
+   "what": "GBM column order: feats_v3 (74) then Maia-2 (53, prefixed m2_)"
+  },
+  "gbm_v3m_reg1.txt": {
+   "sha256": "329447f1816b03735709e726a4b1f10626b157b28b7f278086382ab760e396c3",
+   "bytes": 9090469,
+   "ledger": "EXP-20261206-gbm-v3",
+   "source": "research/gbm_search/out/gbm_v3m_reg1.txt",
+   "what": "LightGBM Tweedie (p=1.5) booster, 255 leaves, lr 0.02, min_child 1000, l2 10; 127 columns; predict() returns the expected Win% loss"
+  },
+  "maia2_README_license_section.md": {
+   "sha256": "8c85b77d181ad8b005817d89e6015a03488079e686e8b56bd7d43e9acd8dc937",
+   "bytes": 739,
+   "what": "Maia-2 README license section, fetched 2026-12-06"
+  },
+  "maia2_pca.npz": {
+   "sha256": "8d27f39a1e461d83d01d7aa762cdd393aa4dc96b6e9b7ca19b7cdf8fa158fada",
+   "bytes": 136166,
+   "ledger": "EXP-20261206-maia2",
+   "source": "research/maia2/out/pca.npz (mu, W, explained)",
+   "what": "PCA (32 comps) of the 1024-d Elo-2000 penultimate layer, fit on 40,000 train positions"
+  },
+  "maia2_rapid_weights.pt": {
+   "sha256": "81a8741e8d60ad9aea147345b587aca7b8a4952918d0ccd6cd955ccbf39a218e",
+   "bytes": 84962407,
+   "ledger": "EXP-20261206-maia2",
+   "source": "maia2 0.11.0 rapid_model.pt (https://drive.google.com/uc?id=1gbC1-c7c0EQOPPAVpGWubezeEW8grVwc)",
+   "source_sha256": "65aae8465eed5e65df66a24ea7370715579f9e5435098d06fe18bdb1e267e997",
+   "license": "MIT, Copyright (c) 2024 CSSLab (LICENSE_maia2.txt)",
+   "what": "Maia-2 rapid model state dict only (optimizer state removed, `module.` prefix stripped, unused fc_2 side-info head dropped); float32 values unchanged"
+  },
+  "nn_ens13/feats42_norm.npz": {
+   "sha256": "9deb7c8c58e67be3ab2a8babac2b6c028adf1f5f30be152515af90ccdedd16d4",
+   "bytes": 830,
+   "ledger": "EXP-20261206-nn-search",
+   "source": "research/nn_search/model/nn_ens13/feats42_norm.npz",
+   "what": "NN ensemble member (EMA state dict / training args) or feats42 train mean/sd"
+  },
+  "nn_ens13/nn_best_e6_lr5.json": {
+   "sha256": "7c38566a000e47b397f09b1a30128295ea953d9e95000e0e03a50a2300465ed0",
+   "bytes": 1835,
+   "ledger": "EXP-20261206-nn-search",
+   "source": "research/nn_search/model/nn_ens13/nn_best_e6_lr5.json",
+   "what": "NN ensemble member (EMA state dict / training args) or feats42 train mean/sd"
+  },
+  "nn_ens13/nn_best_e6_lr5.pt": {
+   "sha256": "dd8a10144d424e85fe312f8de0957813d4f9ec40b9de31b5496d50d5432fe87d",
+   "bytes": 10190135,
+   "ledger": "EXP-20261206-nn-search",
+   "source": "research/nn_search/model/nn_ens13/nn_best_e6_lr5.pt",
+   "what": "NN ensemble member (EMA state dict / training args) or feats42 train mean/sd"
+  },
+  "nn_ens13/nn_best_flip_s1.json": {
+   "sha256": "81cf1efb6957808074370865e5086b6b894fc901dd89908bb6d05e1b75384c76",
+   "bytes": 1431,
+   "ledger": "EXP-20261206-nn-search",
+   "source": "research/nn_search/model/nn_ens13/nn_best_flip_s1.json",
+   "what": "NN ensemble member (EMA state dict / training args) or feats42 train mean/sd"
+  },
+  "nn_ens13/nn_best_flip_s1.pt": {
+   "sha256": "25349306fe2e04d03b8c0b9b42dd6c8ebfc5e529c8581b6ef132874ccc6c2dcc",
+   "bytes": 10190259,
+   "ledger": "EXP-20261206-nn-search",
+   "source": "research/nn_search/model/nn_ens13/nn_best_flip_s1.pt",
+   "what": "NN ensemble member (EMA state dict / training args) or feats42 train mean/sd"
+  },
+  "nn_ens13/nn_best_flip_s2.json": {
+   "sha256": "2ba11c800b62c8ac3fdbcbc138b21609e086bbc29e6e3f1659a810d27f617681",
+   "bytes": 1432,
+   "ledger": "EXP-20261206-nn-search",
+   "source": "research/nn_search/model/nn_ens13/nn_best_flip_s2.json",
+   "what": "NN ensemble member (EMA state dict / training args) or feats42 train mean/sd"
+  },
+  "nn_ens13/nn_best_flip_s2.pt": {
+   "sha256": "f801c522137d7bd6c42949b84b54237286667d5f320dd0d0800d05335504ce7d",
+   "bytes": 10190259,
+   "ledger": "EXP-20261206-nn-search",
+   "source": "research/nn_search/model/nn_ens13/nn_best_flip_s2.pt",
+   "what": "NN ensemble member (EMA state dict / training args) or feats42 train mean/sd"
+  },
+  "nn_ens13/nn_best_s1.json": {
+   "sha256": "3b881afbedbc19289fa58a57d87cc1761e9f186c405266ea99ac74649cbf5108",
+   "bytes": 1423,
+   "ledger": "EXP-20261206-nn-search",
+   "source": "research/nn_search/model/nn_ens13/nn_best_s1.json",
+   "what": "NN ensemble member (EMA state dict / training args) or feats42 train mean/sd"
+  },
+  "nn_ens13/nn_best_s1.pt": {
+   "sha256": "52da6d7f91c8a3f1de85b9762f0726d30a37da0d023a2b8979f2ef2b23e61a19",
+   "bytes": 10189639,
+   "ledger": "EXP-20261206-nn-search",
+   "source": "research/nn_search/model/nn_ens13/nn_best_s1.pt",
+   "what": "NN ensemble member (EMA state dict / training args) or feats42 train mean/sd"
+  },
+  "nn_ens13/nn_best_s2.json": {
+   "sha256": "3789e0c97cbf11387d28222e5c37a6adbd4c1c11a92296a00062eae5aebfee6b",
+   "bytes": 1424,
+   "ledger": "EXP-20261206-nn-search",
+   "source": "research/nn_search/model/nn_ens13/nn_best_s2.json",
+   "what": "NN ensemble member (EMA state dict / training args) or feats42 train mean/sd"
+  },
+  "nn_ens13/nn_best_s2.pt": {
+   "sha256": "d1cdbfd7425f2607516ab7a26d4f45a91fa6207c8fc00224b791bb3027cacffc",
+   "bytes": 10189639,
+   "ledger": "EXP-20261206-nn-search",
+   "source": "research/nn_search/model/nn_ens13/nn_best_s2.pt",
+   "what": "NN ensemble member (EMA state dict / training args) or feats42 train mean/sd"
+  },
+  "nn_ens13/nn_best_s3.json": {
+   "sha256": "f23122cf7916ddb4cfc838610d28744c0443ee4120a7b294c59693b14994d83c",
+   "bytes": 1427,
+   "ledger": "EXP-20261206-nn-search",
+   "source": "research/nn_search/model/nn_ens13/nn_best_s3.json",
+   "what": "NN ensemble member (EMA state dict / training args) or feats42 train mean/sd"
+  },
+  "nn_ens13/nn_best_s3.pt": {
+   "sha256": "a4cc45d230c4a035abf1ca01cabdc815fe893e5c5b8d27e78ca2890cc84ce556",
+   "bytes": 10189639,
+   "ledger": "EXP-20261206-nn-search",
+   "source": "research/nn_search/model/nn_ens13/nn_best_s3.pt",
+   "what": "NN ensemble member (EMA state dict / training args) or feats42 train mean/sd"
+  },
+  "nn_ens13/nn_long_e10lr5_s10.json": {
+   "sha256": "4ad03460cc73d4f50eae3e69acdd52a1a45aa7fe91a84ce870da4ff3cedd2c35",
+   "bytes": 2644,
+   "ledger": "EXP-20261206-nn-search",
+   "source": "research/nn_search/model/nn_ens13/nn_long_e10lr5_s10.json",
+   "what": "NN ensemble member (EMA state dict / training args) or feats42 train mean/sd"
+  },
+  "nn_ens13/nn_long_e10lr5_s10.pt": {
+   "sha256": "a48ed285e504b188fa5ddac1868acd176a2930e515f07f982c9f3eb901ef8078",
+   "bytes": 10190631,
+   "ledger": "EXP-20261206-nn-search",
+   "source": "research/nn_search/model/nn_ens13/nn_long_e10lr5_s10.pt",
+   "what": "NN ensemble member (EMA state dict / training args) or feats42 train mean/sd"
+  },
+  "nn_ens13/nn_long_e10lr5_s11.json": {
+   "sha256": "b1e4c70c119b2e4b99ff80ebb4951453c6ff794b5fe33e12860cb450b686b776",
+   "bytes": 2644,
+   "ledger": "EXP-20261206-nn-search",
+   "source": "research/nn_search/model/nn_ens13/nn_long_e10lr5_s11.json",
+   "what": "NN ensemble member (EMA state dict / training args) or feats42 train mean/sd"
+  },
+  "nn_ens13/nn_long_e10lr5_s11.pt": {
+   "sha256": "bff139bde0d5726bfd2fde54f023d5945f196f3e6d051b5f3c29d925ac8b8a52",
+   "bytes": 10190631,
+   "ledger": "EXP-20261206-nn-search",
+   "source": "research/nn_search/model/nn_ens13/nn_long_e10lr5_s11.pt",
+   "what": "NN ensemble member (EMA state dict / training args) or feats42 train mean/sd"
+  },
+  "nn_ens13/nn_long_e8_s10.json": {
+   "sha256": "afa322ffc4a4ba0305e93c23478b62c155d340569ad492e14bd8148a45aa5abf",
+   "bytes": 2229,
+   "ledger": "EXP-20261206-nn-search",
+   "source": "research/nn_search/model/nn_ens13/nn_long_e8_s10.json",
+   "what": "NN ensemble member (EMA state dict / training args) or feats42 train mean/sd"
+  },
+  "nn_ens13/nn_long_e8_s10.pt": {
+   "sha256": "5f19417be84c7c3bcfda742b28853994089448f9f76c7b27cdc14354d5bf24cd",
+   "bytes": 10190135,
+   "ledger": "EXP-20261206-nn-search",
+   "source": "research/nn_search/model/nn_ens13/nn_long_e8_s10.pt",
+   "what": "NN ensemble member (EMA state dict / training args) or feats42 train mean/sd"
+  },
+  "nn_ens13/nn_long_e8_s11.json": {
+   "sha256": "f0d8a57c9ad8614865969111d20a9d5033883eea4dc63c666ecad270c65feac0",
+   "bytes": 2235,
+   "ledger": "EXP-20261206-nn-search",
+   "source": "research/nn_search/model/nn_ens13/nn_long_e8_s11.json",
+   "what": "NN ensemble member (EMA state dict / training args) or feats42 train mean/sd"
+  },
+  "nn_ens13/nn_long_e8_s11.pt": {
+   "sha256": "c88b238b616ea0a6aaa93c428cf02f16c68e208299bd0895907077913077982c",
+   "bytes": 10190135,
+   "ledger": "EXP-20261206-nn-search",
+   "source": "research/nn_search/model/nn_ens13/nn_long_e8_s11.pt",
+   "what": "NN ensemble member (EMA state dict / training args) or feats42 train mean/sd"
+  },
+  "nn_ens13/nn_long_e8_s12.json": {
+   "sha256": "960a47f840aba23faf7353191a61ea36dddd3187081074f3cdcca6a1b85d6aa9",
+   "bytes": 2236,
+   "ledger": "EXP-20261206-nn-search",
+   "source": "research/nn_search/model/nn_ens13/nn_long_e8_s12.json",
+   "what": "NN ensemble member (EMA state dict / training args) or feats42 train mean/sd"
+  },
+  "nn_ens13/nn_long_e8_s12.pt": {
+   "sha256": "9607b55af289c612fb8d9effb583dbd6726938067f12c3cb1916aa340719c3d4",
+   "bytes": 10190135,
+   "ledger": "EXP-20261206-nn-search",
+   "source": "research/nn_search/model/nn_ens13/nn_long_e8_s12.pt",
+   "what": "NN ensemble member (EMA state dict / training args) or feats42 train mean/sd"
+  },
+  "nn_ens13/nn_r_aux1_noflip_e4.json": {
+   "sha256": "2fd82aae2cb4401ace67585023f41d218ddd32a71ac3378b72628c599ecf7a33",
+   "bytes": 1439,
+   "ledger": "EXP-20261206-nn-search",
+   "source": "research/nn_search/model/nn_ens13/nn_r_aux1_noflip_e4.json",
+   "what": "NN ensemble member (EMA state dict / training args) or feats42 train mean/sd"
+  },
+  "nn_ens13/nn_r_aux1_noflip_e4.pt": {
+   "sha256": "5e061559ce93b81d2464ccd0d07278984768857c012e4f98eaf2fa14b35be232",
+   "bytes": 10190755,
+   "ledger": "EXP-20261206-nn-search",
+   "source": "research/nn_search/model/nn_ens13/nn_r_aux1_noflip_e4.pt",
+   "what": "NN ensemble member (EMA state dict / training args) or feats42 train mean/sd"
+  },
+  "nn_ens13/nn_r_both_auxw1_e4.json": {
+   "sha256": "345ec7779d6bda08d7608928921b3fc2bd8541d33e8422b0e0dd2180fc3df270",
+   "bytes": 1439,
+   "ledger": "EXP-20261206-nn-search",
+   "source": "research/nn_search/model/nn_ens13/nn_r_both_auxw1_e4.json",
+   "what": "NN ensemble member (EMA state dict / training args) or feats42 train mean/sd"
+  },
+  "nn_ens13/nn_r_both_auxw1_e4.pt": {
+   "sha256": "1b5f7cf0430f62489a0776b698a79bc4955ebf8c8dc0b85676ea075c51b778b2",
+   "bytes": 10190631,
+   "ledger": "EXP-20261206-nn-search",
+   "source": "research/nn_search/model/nn_ens13/nn_r_both_auxw1_e4.pt",
+   "what": "NN ensemble member (EMA state dict / training args) or feats42 train mean/sd"
+  },
+  "percentiles.json": {
+   "sha256": "0bba2c2a06a775a5a3aa07232dc2f92104be0da4730954698688d34f86c79ad0",
+   "bytes": 19830,
+   "ledger": "this build",
+   "what": "1,000 VAL quantiles of expected_loss"
+  }
+ }
+}
