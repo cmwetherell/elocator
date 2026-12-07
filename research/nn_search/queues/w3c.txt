@@ -1,0 +1,6 @@
+--name nn_scale_f0125_e20 --planes full --feats both --frac 0.125 --epochs 20
+--name nn_scale_f05_e6 --planes full --feats both --frac 0.5 --epochs 6
+--name nn_scales1_f0125_e12 --planes full --feats both --frac 0.125 --epochs 12 --seed 1
+--name nn_scales1_f025_e10 --planes full --feats both --frac 0.25 --epochs 10 --seed 1
+--name nn_scales1_f05_e4 --planes full --feats both --frac 0.5 --epochs 4 --seed 1
+--name nn_scale_f025_e16 --planes full --feats both --frac 0.25 --epochs 16

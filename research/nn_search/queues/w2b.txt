@@ -1,0 +1,3 @@
+--name nn_r_both_hurdle_e4 --planes full --feats both --loss hurdle --epochs 4
+--name nn_r_both_big_e4 --planes full --feats both --ch 192 --blocks 8 --epochs 4
+--name nn_r_both_small_e5 --planes full --feats both --ch 64 --blocks 6 --epochs 5

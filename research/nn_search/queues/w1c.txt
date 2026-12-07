@@ -1,0 +1,2 @@
+--name nn_t_full_both --arch transformer --planes full --feats both --lr 5e-4 --epochs 8
+--name nn_t_full_none --arch transformer --planes full --feats none --lr 5e-4 --epochs 8

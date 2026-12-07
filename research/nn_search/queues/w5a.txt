@@ -1,0 +1,1 @@
+--name nn_long_e8_s10 --planes full --feats both --aux-w 1 --hflip 0 --epochs 8 --seed 10
