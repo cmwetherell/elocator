@@ -1,0 +1,4 @@
+--name nn_bscale_f0125_e12 --planes full --feats both --aux-w 1 --hflip 0 --frac 0.125 --epochs 12
+--name nn_bscale_f0125_e24 --planes full --feats both --aux-w 1 --hflip 0 --frac 0.125 --epochs 24
+--name nn_bscale_f025_e8 --planes full --feats both --aux-w 1 --hflip 0 --frac 0.25 --epochs 8
+--name nn_bscale_f025_e16 --planes full --feats both --aux-w 1 --hflip 0 --frac 0.25 --epochs 16

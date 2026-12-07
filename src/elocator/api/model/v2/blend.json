@@ -1,0 +1,34 @@
+{
+ "members": [
+  "gbm_1",
+  "gbm_2",
+  "nn_ensemble"
+ ],
+ "research_members": [
+  "gbm2_reg1_w",
+  "gbm2_lr02",
+  "nn2_ens13"
+ ],
+ "coef": [
+  -0.05399402254089049,
+  0.2656204685184092,
+  0.06692135168415976
+ ],
+ "intercept": 0.7489010762916768,
+ "mu": [
+  1.1974456438279886,
+  1.0902311801665068,
+  1.2207304201662443
+ ],
+ "sd": [
+  0.40538043488492215,
+  0.4202434431093846,
+  0.33657215795634315
+ ],
+ "formula": "pred = expm1(intercept + sum_i coef_i * (log1p(max(p_i, 0)) - mu_i) / sd_i)",
+ "check": {
+  "max_abs_diff_val": 1.7763568394002505e-15,
+  "max_abs_diff_test": 3.552713678800501e-15,
+  "reference": "research/harness/preds/ridge_final2.npz"
+ }
+}

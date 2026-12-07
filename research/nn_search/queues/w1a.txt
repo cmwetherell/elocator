@@ -1,0 +1,3 @@
+--name nn_r_v1like --frame abs --pool gap --planes basic --feats none --hflip 0 --epochs 8
+--name nn_r_stm_gap --pool gap --planes basic --feats none --epochs 8
+--name nn_r_stm_basic --planes basic --feats none --epochs 8

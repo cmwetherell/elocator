@@ -1,0 +1,3 @@
+--name nn_best_s1 --planes full --feats both --aux-w 1 --hflip 0 --epochs 4 --seed 1
+--name nn_best_s2 --planes full --feats both --aux-w 1 --hflip 0 --epochs 4 --seed 2
+--name nn_best_s3 --planes full --feats both --aux-w 1 --hflip 0 --epochs 4 --seed 3

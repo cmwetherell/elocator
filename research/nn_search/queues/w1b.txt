@@ -1,0 +1,3 @@
+--name nn_r_full_none --planes full --feats none --epochs 8
+--name nn_r_full_in --planes full --feats in --epochs 8
+--name nn_r_full_both --planes full --feats both --epochs 8

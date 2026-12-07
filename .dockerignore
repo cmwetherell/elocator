@@ -7,3 +7,14 @@
 # created by virtualenv automatically
 .venv/**/*
 fly.toml
+
+# Only src/ and the Poetry files are copied into the image; keep the build context small
+.git
+research
+paper
+experiments
+web
+scripts
+tests
+*.log
+SECRET_MASTER_PLAN.md

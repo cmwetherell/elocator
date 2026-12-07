@@ -1,0 +1,4 @@
+--name nn_featmlp --arch featmlp --epochs 8
+--name nn_r_full_both_hurdle --planes full --feats both --loss hurdle --epochs 8
+--name nn_r_full_both_mse --planes full --feats both --loss mse --epochs 8
+--name nn_r_full_aux --planes full --feats aux --epochs 8

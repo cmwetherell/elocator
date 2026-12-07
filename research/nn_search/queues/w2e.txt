@@ -1,0 +1,2 @@
+--name nn_scale_f05_e4 --planes full --feats both --frac 0.5 --epochs 4
+--name nn_scale_f05_e8 --planes full --feats both --frac 0.5 --epochs 8
