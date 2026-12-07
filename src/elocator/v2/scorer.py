@@ -7,8 +7,8 @@
 Pipeline (see MANIFEST.json next to the artifacts):
   1. FEN -> first 4 fields (+ " 0 1"), canonicalized with python-chess (en passant written only when legal);
   2. board features: feats_v2 (computed once; its 42 non-counter columns feed the NN) and feats_v3 (74 columns);
-  3. Maia-2 rapid features (53) in one batched pass; GBM gbm_v3m_reg1 on feats_v3 + Maia-2 (127 columns);
-  4. NN ensemble nn_ens13 (13 ResNets, geometric mean), batched;
+  3. Maia-2 rapid features (53) in one batched pass; GBMs (gbm_*.txt.gz, listed in blend.json) on feats_v3 + Maia-2 (127 columns);
+  4. NN ensemble (nn_ensemble/, 13 ResNets, geometric mean), batched;
   5. ridge blend on the log1p scale, isotonic calibration to Win% points (`expected_loss`), and the percentile among
      the validation positions (`difficulty_percentile`, 1-100).
 Positions with no legal move (checkmate, stalemate) have no move to score: their result is None.
@@ -77,15 +77,18 @@ class Scorer:
         names = json.load(open(md / "gbm_feature_names.json"))
         if names != feats_v3.NAMES + [f"m2_{n}" for n in maia2_features.NAMES]:
             raise ValueError("GBM column order does not match feats_v3.NAMES + Maia-2 NAMES")
-        self.gbm = lgb.Booster(model_file=str(md / "gbm_v3m_reg1.txt"))
-        if self.gbm.num_feature() != len(names):
+        bl = json.load(open(md / "blend.json"))
+        self.members = bl["members"]  # e.g. ["gbm_1", "gbm_2", "nn_ensemble"]: GBM files <name>.txt, then the NN ensemble last
+        if not self.members or self.members[-1] != "nn_ensemble" or not all(m.startswith("gbm") for m in self.members[:-1]):
+            raise ValueError(f"unexpected blend members {self.members}")
+        import gzip
+        self.gbms = [lgb.Booster(model_str=gzip.open(md / f"{m}.txt.gz", "rt").read()) for m in self.members[:-1]]
+        if any(g.num_feature() != len(names) for g in self.gbms):
             raise ValueError("GBM feature count mismatch")
         self.maia = maia2_features.load_model(md / "maia2_rapid_weights.pt")
         z = np.load(md / "maia2_pca.npz")
         self.pca = (torch.from_numpy(z["mu"]), torch.from_numpy(z["W"]))
-        self.nn = nn_ensemble.NNEnsemble(md / "nn_ens13")
-        bl = json.load(open(md / "blend.json"))
-        assert bl["members"] == ["gbm_v3m_reg1", "nn_ens13"]
+        self.nn = nn_ensemble.NNEnsemble(md / "nn_ensemble")
         self.coef, self.intercept = np.array(bl["coef"]), float(bl["intercept"])
         self.mu, self.sd = np.array(bl["mu"]), np.array(bl["sd"])
         cal = json.load(open(md / "calibration.json"))
@@ -97,11 +100,12 @@ class Scorer:
     def components(self, fens):
         """Model outputs for already-normalized FENs that have at least one legal move.
 
-        Returns dict of float64 arrays: gbm, nn, blend (uncalibrated), expected_loss."""
+        Returns dict of float64 arrays: gbm (first GBM member), gbms (n x k, all GBM members), nn, blend (uncalibrated),
+        expected_loss."""
         n = len(fens)
         if n == 0:
             e = np.zeros(0)
-            return dict(gbm=e, nn=e, blend=e, expected_loss=e)
+            return dict(gbm=e, gbms=np.zeros((0, len(self.gbms))), nn=e, blend=e, expected_loss=e)
         f2 = [feats_v2.feats(f) for f in fens]
         f74 = np.array([feats_v3.feats(f, base=b) for f, b in zip(fens, f2)], np.float32)
         f42 = np.array([b[1:] for b in f2], np.float32)  # drop fullmove
@@ -113,11 +117,11 @@ class Scorer:
                 xs, ls = zip(*m_enc[i:i + self.batch_size])
                 parts.append(maia2_features.batch_features(self.maia, torch.stack(xs), torch.stack(ls), self.pca))
             X = np.concatenate([f74, np.concatenate(parts).astype(np.float32)], 1)
-            gbm = self.gbm.predict(X, num_threads=self.threads).astype(float)
+            gbms = np.column_stack([g.predict(X, num_threads=self.threads) for g in self.gbms]).astype(float)
             nn = self.nn.score(nn_enc, f42, bs=self.batch_size).astype(float)
-        L = np.column_stack([np.log1p(np.clip(gbm, 0, None)), np.log1p(np.clip(nn, 0, None))])
+        L = np.log1p(np.clip(np.column_stack([gbms, nn]), 0, None))
         blend = np.expm1(self.intercept + ((L - self.mu) / self.sd) @ self.coef)
-        return dict(gbm=gbm, nn=nn, blend=blend, expected_loss=np.interp(blend, self.cal_x, self.cal_y))
+        return dict(gbm=gbms[:, 0], gbms=gbms, nn=nn, blend=blend, expected_loss=np.interp(blend, self.cal_x, self.cal_y))
 
     def percentile(self, expected_loss):
         """1-100: share of validation positions with a lower expected loss (ties count half), rounded up."""

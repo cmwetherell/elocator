@@ -19,8 +19,10 @@ from elocator.v2 import InvalidFEN, Scorer, normalize_fen  # noqa: E402
 
 THREADS = 4  # the laptop is shared: cap torch/LightGBM threads
 SRC = ROOT / "data/eval_d20_t10s/train_dedup_final.jsonl"
-SPLIT = ROOT / "research/harness/split_v1.npz"
-PREDS = ROOT / "research/harness/preds/final_reg1_x_nnens13.npz"
+MODEL_DIR = ROOT / "src/elocator/api/model/v2"
+_M = json.load(open(MODEL_DIR / "MANIFEST.json")) if (MODEL_DIR / "MANIFEST.json").exists() else {}
+SPLIT = ROOT / "research/harness" / Path(_M.get("data", {}).get("split", "research/harness/split_v1.npz")).name
+PREDS = ROOT / "research/harness/preds" / f"{_M.get('blend_name', 'final_reg1_x_nnens13')}.npz"
 N_PARITY = 2000
 
 
@@ -31,7 +33,7 @@ def scorer():
 
 @pytest.mark.skipif(not (SRC.exists() and SPLIT.exists() and PREDS.exists()), reason="research data not available")
 def test_parity_with_harness(scorer):
-    """Score 2,000 test-split FENs from scratch; compare with the harness test preds of final_reg1_x_nnens13."""
+    """Score 2,000 test-split FENs from scratch; compare with the harness test preds of the deployed blend (MANIFEST)."""
     te = np.load(SPLIT)["test"][:N_PARITY]
     with open(SRC) as f:
         fens = [json.loads(line)["fen"] for line in f]

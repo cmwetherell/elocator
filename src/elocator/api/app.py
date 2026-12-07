@@ -89,39 +89,37 @@ class ChessModel(nn.Module):
         return torch.sigmoid(self.fc7(x))
 
 # ---------------------------------------------------------------------------
-# Load ensemble models
+# Legacy (v1) ensemble: loaded on first use (only /legacy/ endpoints need it), so it does not slow the cold start of
+# the default endpoints, which serve Elocator v2.
 # ---------------------------------------------------------------------------
-print("Loading ensemble models...")
-device = "cpu"
-if torch.backends.mps.is_available():
-    try:
-        torch.tensor([], device="mps")
-        device = "mps"
-    except RuntimeError:
-        print("MPS device not recognized, defaulting to CPU")
+_legacy = {}
+_legacy_lock = __import__("threading").Lock()
 
-# CNN: SE-ResNet with stochastic depth (Tweedie-trained, 1.18M positions)
-cnn_sd_model = ChessCNNModel(stochastic_depth=0.3)
-cnn_sd_path = base_dir / "model/cnn_stochastic_depth.pth"
-cnn_sd_model.load_state_dict(torch.load(cnn_sd_path, map_location=device))
-cnn_sd_model.to(device)
-cnn_sd_model.eval()
 
-# Attention CNN: dual pooling (attention + GAP) with stochastic depth
-attn_cnn_model = AttentionCNN(stochastic_depth=0.3)
-attn_cnn_path = base_dir / "model/attention_cnn.pth"
-attn_cnn_model.load_state_dict(torch.load(attn_cnn_path, map_location=device))
-attn_cnn_model.to(device)
-attn_cnn_model.eval()
-
-# MLP: Original architecture retrained on D20 data
-mlp_model = ChessModel(780)
-mlp_path = base_dir / "model/mlp_retrained.pth"
-mlp_model.load_state_dict(torch.load(mlp_path, map_location=device))
-mlp_model.to(device)
-mlp_model.eval()
-
-print(f"3-way ensemble loaded on {device}: CNN SD + Attn CNN + MLP")
+def _legacy_models():
+    with _legacy_lock:
+        if not _legacy:
+            device = "cpu"
+            if torch.backends.mps.is_available():
+                try:
+                    torch.tensor([], device="mps")
+                    device = "mps"
+                except RuntimeError:
+                    print("MPS device not recognized, defaulting to CPU")
+            # CNN: SE-ResNet with stochastic depth (Tweedie-trained, 1.18M positions)
+            cnn_sd = ChessCNNModel(stochastic_depth=0.3)
+            cnn_sd.load_state_dict(torch.load(base_dir / "model/cnn_stochastic_depth.pth", map_location=device))
+            # Attention CNN: dual pooling (attention + GAP) with stochastic depth
+            attn = AttentionCNN(stochastic_depth=0.3)
+            attn.load_state_dict(torch.load(base_dir / "model/attention_cnn.pth", map_location=device))
+            # MLP: original architecture retrained on D20 data
+            mlp = ChessModel(780)
+            mlp.load_state_dict(torch.load(base_dir / "model/mlp_retrained.pth", map_location=device))
+            for m in (cnn_sd, attn, mlp):
+                m.to(device); m.eval()
+            _legacy.update(device=device, cnn_sd=cnn_sd, attn=attn, mlp=mlp)
+            print(f"legacy 3-way ensemble loaded on {device}: CNN SD + Attn CNN + MLP")
+    return _legacy
 
 def _minmax_normalize(val, vmin, vmax):
     """Normalize a single value given precomputed min/max."""
@@ -153,14 +151,15 @@ def normalize_fen(fen: str) -> str:
 
 def get_ensemble_prediction(fen: str) -> float:
     """Get raw 3-way ensemble prediction for a FEN. Returns value in [0, ~1] range."""
+    M = _legacy_models(); device = M["device"]
     fen = normalize_fen(fen)
     cnn_tensor = fen_to_tensor(fen).unsqueeze(0).to(device)
     mlp_tensor = torch.tensor(fen_encoder(fen), dtype=torch.float32).unsqueeze(0).to(device)
 
     with torch.no_grad():
-        sd_pred = cnn_sd_model(cnn_tensor).squeeze().item()
-        attn_pred = attn_cnn_model(cnn_tensor).squeeze().item()
-        mlp_pred = mlp_model(mlp_tensor).squeeze().item() * 100  # sigmoid → raw scale
+        sd_pred = M["cnn_sd"](cnn_tensor).squeeze().item()
+        attn_pred = M["attn"](cnn_tensor).squeeze().item()
+        mlp_pred = M["mlp"](mlp_tensor).squeeze().item() * 100  # sigmoid → raw scale
 
     sd_norm = _minmax_normalize(sd_pred, SD_MIN, SD_MAX)
     attn_norm = _minmax_normalize(attn_pred, ATTN_MIN, ATTN_MAX)

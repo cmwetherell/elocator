@@ -1,0 +1,109 @@
+{
+ "args": {
+  "name": "nn2_long_e8_s11",
+  "arch": "resnet",
+  "planes": "full",
+  "feats": "both",
+  "loss": "tweedie",
+  "ch": 128,
+  "blocks": 6,
+  "d": 256,
+  "layers": 6,
+  "epochs": 8,
+  "bs": 1024,
+  "lr": 0.001,
+  "wd": 0.05,
+  "drop": 0.2,
+  "aux_w": 1.0,
+  "hflip": 0,
+  "frac": 1.0,
+  "seed": 11,
+  "ema": 0.999,
+  "amp": 1,
+  "data": "/opt/w/data",
+  "out": "/opt/w/out",
+  "max_steps": 0,
+  "frame": "stm",
+  "pool": "spatial",
+  "split_file": "split_v2.npz",
+  "y_file": "y.npy",
+  "offset": 0,
+  "weights": "repeat"
+ },
+ "n_train": 1747037,
+ "rows_per_epoch": 1780322,
+ "params": 2534187,
+ "device": "cuda",
+ "epochs": [
+  {
+   "epoch": 1,
+   "train_loss": 6.894106430165908,
+   "sec": 130.59344720840454,
+   "val_spearman": 0.18410271570621578,
+   "val_pearson": 0.11827151004076446,
+   "val_lift": 3.89349102973938
+  },
+  {
+   "epoch": 2,
+   "train_loss": 6.667380332946777,
+   "sec": 262.78416633605957,
+   "val_spearman": 0.19067874949197494,
+   "val_pearson": 0.1920255231014794,
+   "val_lift": 5.81491756439209
+  },
+  {
+   "epoch": 3,
+   "train_loss": 6.643840074539185,
+   "sec": 394.9137485027313,
+   "val_spearman": 0.17905762726637964,
+   "val_pearson": 0.20650975894147894,
+   "val_lift": 6.383150100708008
+  },
+  {
+   "epoch": 4,
+   "train_loss": 6.566234518499935,
+   "sec": 524.455668926239,
+   "val_spearman": 0.18309884781430436,
+   "val_pearson": 0.21090970209713253,
+   "val_lift": 6.808739185333252
+  },
+  {
+   "epoch": 5,
+   "train_loss": 6.567270867964801,
+   "sec": 653.9461722373962,
+   "val_spearman": 0.191454314998372,
+   "val_pearson": 0.21276512680584928,
+   "val_lift": 7.160656929016113
+  },
+  {
+   "epoch": 6,
+   "train_loss": 6.438969878589406,
+   "sec": 786.0395948886871,
+   "val_spearman": 0.1978876939125633,
+   "val_pearson": 0.20259334895879047,
+   "val_lift": 6.512387275695801
+  },
+  {
+   "epoch": 7,
+   "train_loss": 6.3798829106723565,
+   "sec": 918.2443861961365,
+   "val_spearman": 0.2033073318579517,
+   "val_pearson": 0.18142415924087477,
+   "val_lift": 5.943702697753906
+  },
+  {
+   "epoch": 8,
+   "train_loss": 6.290976384106805,
+   "sec": 1050.4605450630188,
+   "val_spearman": 0.20617300290643625,
+   "val_pearson": 0.16767379500925952,
+   "val_lift": 5.287976264953613
+  }
+ ],
+ "w_sum": 1780322.0,
+ "w_max": 3000.0,
+ "n_w_gt1": 17181,
+ "best_val_spearman": 0.20617300290643625,
+ "best_epoch": 8,
+ "minutes": 17.54930762052536
+}

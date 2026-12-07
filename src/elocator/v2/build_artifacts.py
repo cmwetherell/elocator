@@ -1,11 +1,15 @@
-"""Build the Elocator v2 serving artifacts in src/elocator/api/model/v2/ from the research outputs. Nothing is retrained.
+"""Build the serving artifacts in src/elocator/api/model/v2/ from the research outputs. Nothing is retrained.
 
-    research/maia2/.venv/bin/python src/elocator/v2/build_artifacts.py
+    ELOCATOR_GBMS=<gbm run>,<gbm run> ELOCATOR_NN=<nn ensemble dir> ELOCATOR_BLEND=<blend preds> ELOCATOR_SPLIT=v2 \
+        research/maia2/.venv/bin/python src/elocator/v2/build_artifacts.py
+
+The served files have fixed names (gbm_1.txt.gz, gbm_2.txt.gz, nn_ensemble/, blend.json, ...); MANIFEST.json records which research run
+each came from. Defaults are the current production model.
 
 Needs scikit-learn (isotonic fit) and the research tree (research/, data/), so it is a maintenance script: the API
 never imports it. Steps:
-  1. copy the LightGBM booster gbm_v3m_reg1.txt and its 127 column names (feats_v3 then Maia-2, `m2_` prefix);
-  2. copy the 13-member NN ensemble nn_ens13 (state dicts, training args, feats42 normalization);
+  1. copy the LightGBM boosters (gzipped, as gbm_1.txt.gz, gbm_2.txt.gz, ...) and their 127 column names (feats_v3 then Maia-2, `m2_` prefix);
+  2. copy the 13-member NN ensemble (as nn_ensemble/; state dicts, training args, feats42 normalization);
   3. Maia-2 rapid weights: from the published rapid_model.pt (sha256 pinned by maia2 0.11.0) keep only the model
      state dict (no optimizer state), strip the DataParallel `module.` prefix and drop the unused side-info head fc_2;
      values are unchanged (float32). Plus the 32-component PCA (mu, W) of the 1024-d Elo-2000 embedding;
@@ -29,7 +33,12 @@ ROOT = HERE.parents[2]
 R = ROOT / "research"
 OUT = HERE.parent / "api" / "model" / "v2"
 HP = R / "harness" / "preds"
-BLEND = "final_reg1_x_nnens13"
+import os
+GBMS = os.environ.get("ELOCATOR_GBMS", "gbm2_reg1_w,gbm2_lr02").split(",")  # served as gbm_1.txt, gbm_2.txt, ...
+NN = os.environ.get("ELOCATOR_NN", "nn2_ens13")
+BLEND = os.environ.get("ELOCATOR_BLEND", "ridge_final2")
+SPLIT = {"v1": "split_v1.npz", "v2": "split_v2.npz"}[os.environ.get("ELOCATOR_SPLIT", "v2")]
+LEDGER = ["EXP-20261206-gbm-v3", "EXP-20261206-maia2", "EXP-20261206-nn-search", "EXP-20261207-sf19-relabel", "EXP-20261207-sf19-relabel-nn"]
 MAIA_SRC = R / "maia2" / "models" / "rapid_model.pt"
 MAIA_SHA = "65aae8465eed5e65df66a24ea7370715579f9e5435098d06fe18bdb1e267e997"  # pinned in maia2 0.11.0 model.py
 MAIA_URL = "https://drive.google.com/uc?id=1gbC1-c7c0EQOPPAVpGWubezeEW8grVwc"
@@ -54,23 +63,30 @@ def main():
     prov = {}
 
     # 1. GBM
-    shutil.copy2(R / "gbm_search/out/gbm_v3m_reg1.txt", OUT / "gbm_v3m_reg1.txt")
+    for q in [OUT / "gbm_v3m_reg1.txt", OUT / "nn_ens13", OUT / "gbm.txt", *OUT.glob("gbm_*.txt"), *OUT.glob("gbm_*.txt.gz")]:  # earlier layouts
+        if q.is_dir(): shutil.rmtree(q)
+        elif q.exists(): q.unlink()
+    gnames = [f"gbm_{i + 1}" for i in range(len(GBMS))]
+    import gzip
+    for gn, src in zip(gnames, GBMS):  # gzipped: the long GBM's text model is over GitHub's 100 MB file limit
+        with open(R / f"gbm_search/out/{src}.txt", "rb") as fi, gzip.GzipFile(OUT / f"{gn}.txt.gz", "wb", mtime=0) as fo:
+            shutil.copyfileobj(fi, fo)
     names = json.load(open(R / "gbm_search/out/feats_v3m.names.json"))
     assert names == feats_v3.NAMES + [f"m2_{n}" for n in maia2_features.NAMES], "column order mismatch"
     json.dump(names, open(OUT / "gbm_feature_names.json", "w"))
-    prov["gbm_v3m_reg1.txt"] = dict(ledger="EXP-20261206-gbm-v3", source="research/gbm_search/out/gbm_v3m_reg1.txt",
-                                    what="LightGBM Tweedie (p=1.5) booster, 255 leaves, lr 0.02, min_child 1000, l2 10; "
-                                         "127 columns; predict() returns the expected Win% loss")
+    for gn, src in zip(gnames, GBMS):
+        prov[f"{gn}.txt.gz"] = dict(ledger="EXP-20261207-final-select", source=f"research/gbm_search/out/{src}.txt",
+                                 what="LightGBM Tweedie (p=1.5) booster; 127 columns; predict() returns the expected Win% loss")
     prov["gbm_feature_names.json"] = dict(ledger="EXP-20261206-gbm-v3", source="research/gbm_search/out/feats_v3m.names.json",
                                           what="GBM column order: feats_v3 (74) then Maia-2 (53, prefixed m2_)")
 
     # 2. NN ensemble
-    nd = OUT / "nn_ens13"
+    nd = OUT / "nn_ensemble"
     if nd.exists():
         shutil.rmtree(nd)
-    shutil.copytree(R / "nn_search/model/nn_ens13", nd)
+    shutil.copytree(R / f"nn_search/model/{NN}", nd)
     for p in sorted(nd.iterdir()):
-        prov[f"nn_ens13/{p.name}"] = dict(ledger="EXP-20261206-nn-search", source=f"research/nn_search/model/nn_ens13/{p.name}",
+        prov[f"nn_ensemble/{p.name}"] = dict(ledger=LEDGER[2], source=f"research/nn_search/model/{NN}/{p.name}",
                                           what="NN ensemble member (EMA state dict / training args) or feats42 train mean/sd")
 
     # 3. Maia-2 weights + PCA
@@ -92,21 +108,21 @@ def main():
                                  what="PCA (32 comps) of the 1024-d Elo-2000 penultimate layer, fit on 40,000 train positions")
 
     # 4. blend
-    s = np.load(R / "harness/split_v1.npz"); va, te, y = s["val"], s["test"], s["y"]
-    g, n, f = (np.load(HP / f"{k}.npz") for k in ("gbm_v3m_reg1", "nn_ens13", BLEND))
+    s = np.load(R / "harness" / SPLIT); va, te, y = s["val"], s["test"], s["y"]
+    P = [np.load(HP / f"{k}.npz") for k in GBMS + [NN]]; f = np.load(HP / f"{BLEND}.npz")
     L = lambda p: np.log1p(np.clip(np.asarray(p, float), 0, None))
-    Lv = np.column_stack([L(g["val"]), L(n["val"])]); Lt = np.column_stack([L(g["test"]), L(n["test"])])
+    Lv = np.column_stack([L(p["val"]) for p in P]); Lt = np.column_stack([L(p["test"]) for p in P])
     mu, sdv = Lv.mean(0), Lv.std(0)
     r = Ridge(alpha=1.0).fit((Lv - mu) / sdv, np.log1p(y[va]))
     coef, b0 = r.coef_, float(r.intercept_)
     rec = lambda Lx: np.expm1(b0 + ((Lx - mu) / sdv) @ coef)
     dv, dt = np.abs(rec(Lv) - f["val"]).max(), np.abs(rec(Lt) - f["test"]).max()
     assert dv < 1e-6 and dt < 1e-6, (dv, dt)
-    blend = dict(members=["gbm_v3m_reg1", "nn_ens13"], coef=coef.tolist(), intercept=b0, mu=mu.tolist(), sd=sdv.tolist(),
+    blend = dict(members=gnames + ["nn_ensemble"], research_members=GBMS + [NN], coef=coef.tolist(), intercept=b0, mu=mu.tolist(), sd=sdv.tolist(),
                  formula="pred = expm1(intercept + sum_i coef_i * (log1p(max(p_i, 0)) - mu_i) / sd_i)",
                  check=dict(max_abs_diff_val=float(dv), max_abs_diff_test=float(dt), reference=f"research/harness/preds/{BLEND}.npz"))
     json.dump(blend, open(OUT / "blend.json", "w"), indent=1)
-    prov["blend.json"] = dict(ledger="EXP-20261206-nn-search / EXP-20261206-gbm-v3 (results.jsonl row final_reg1_x_nnens13)",
+    prov["blend.json"] = dict(ledger=f"research/harness/blend.py (results.jsonl row {BLEND})",
                               what="ridge(1.0) on log1p(y), refit on VAL to full precision (ledger notes are rounded)")
 
     # 5. calibration (exactly harness.unit_metrics)
@@ -138,24 +154,25 @@ def main():
     metrics = None
     for line in open(R / "harness/results.jsonl"):
         row = json.loads(line)
-        if row["name"] == BLEND:
+        if row["name"] == BLEND and row.get("split", "split_v1") == Path(SPLIT).stem:
             metrics = row
     files = {}
     for p in sorted(x for x in OUT.rglob("*") if x.is_file() and x.name != "MANIFEST.json"):
         rel = p.relative_to(OUT).as_posix()
         files[rel] = dict(sha256=sha256(p), bytes=p.stat().st_size, **prov.get(rel, {}))
     manifest = dict(
-        model="elocator-v2", built=time.strftime("%Y-%m-%d %H:%M %Z"),
+        model="elocator-v2", built=time.strftime("%Y-%m-%d %H:%M %Z"), blend_name=BLEND, research_runs=dict(gbms=GBMS, nn=NN, blend=BLEND),
         target="expected Win% loss of the move a strong human (OTB 2000+) plays, from the board alone; "
-               "label Win% = 50 + 50*(2/(1+10^(-cp/400)) - 1), Stockfish depth 20 / 10 s",
-        ledger_ids=["EXP-20261206-gbm-v3", "EXP-20261206-maia2", "EXP-20261206-nn-search"],
-        pipeline=["feats_v3 (74 board features) + Maia-2 rapid features (53) -> LightGBM gbm_v3m_reg1",
-                  "13-member ResNet ensemble nn_ens13 (geometric mean)",
+               "label Win% = 50 + 50*(2/(1+10^(-cp/400)) - 1), Stockfish 19, depth 20 / 10 s cap",
+        ledger_ids=LEDGER + ["EXP-20261207-final-select"],
+        pipeline=[f"feats_v3 (74 board features) + Maia-2 rapid features (53) -> LightGBMs {GBMS} (deviance-stopped; trees chosen by val Spearman)",
+                  f"13-member ResNet ensemble ({NN}, geometric mean)",
                   "ridge blend on log1p scale (blend.json)", "isotonic calibration to Win% points (calibration.json)",
                   "difficulty_percentile 1-100 against VAL (percentiles.json)"],
         board_only="FEN normalized to its first 4 fields + ' 0 1'; move counters never read",
-        data=dict(source="data/eval_d20_t10s/train_dedup_final.jsonl", split="research/harness/split_v1.npz",
-                  src_sha256=str(s["src_sha256"]), n_train=int(len(s["train"])), n_val=int(len(va)), n_test=int(len(te))),
+        data=dict(source="data/eval_d20_t10s/train_dedup_final.jsonl + research/fleet/staging/sf19v2_fens.txt (aug_sf19_full idx) "
+                         "+ research/fleet/staging/open_fens.txt; see research/harness/build_split_v2.py",
+                  split=f"research/harness/{SPLIT}", n_train=int(len(s["train"])), n_val=int(len(va)), n_test=int(len(te))),
         harness_test_metrics=metrics, files=files)
     json.dump(manifest, open(OUT / "MANIFEST.json", "w"), indent=1)
     total = sum(v["bytes"] for v in files.values())
