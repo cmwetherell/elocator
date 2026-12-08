@@ -123,7 +123,7 @@ def test_default_endpoints_serve_v2_in_v1_format(client, scorer):
     """pawnalyze reads complexity_score (number) and positionAnalysis[].{fen, complexity}: keep those."""
     for fen in V1_COMPLEXITY:
         r = client.post("/complexity/", json={"fen": fen}).json()
-        assert r["complexity_score"] == scorer.score([fen])[0]["difficulty_percentile"] and r["model"] == "elocator-v2"
+        assert r["complexity_score"] == scorer.score([fen])[0]["difficulty_percentile"] and r["model"] == "elocator-v3"
         assert isinstance(r["complexity_score"], int) and 1 <= r["complexity_score"] <= 100
     g = client.post("/analyze-game/", json={"pgn": PGN}).json()
     pa = g["positionAnalysis"]
@@ -139,14 +139,14 @@ def test_v2_endpoints(client, scorer):
     r = client.post("/v2/complexity/", json={"fen": fen})
     assert r.status_code == 200
     j = r.json()
-    assert set(j) == {"expected_loss", "difficulty_percentile", "model"} and j["model"] == "elocator-v2"
+    assert set(j) == {"expected_loss", "difficulty_percentile", "model"} and j["model"] == "elocator-v3"
     assert isinstance(j["expected_loss"], float) and isinstance(j["difficulty_percentile"], int)
-    assert j == {**scorer.score([fen])[0], "model": "elocator-v2"}
+    assert j == {**scorer.score([fen])[0], "model": "elocator-v3"}
     assert client.post("/v2/complexity/", json={"fen": "garbage"}).status_code == 422
     assert client.post("/v2/complexity/", json={"fen": "r1bqkb1r/pppp1Qpp/2n2n2/4p3/2B1P3/8/PPPP1PPP/RNB1K1NR b KQkq - 0 4"}).status_code == 422
 
     g = client.post("/v2/analyze-game/", json={"pgn": PGN}).json()
-    assert g["model"] == "elocator-v2" and g["gameHeaders"]["White"] == "A"
+    assert g["model"] == "elocator-v3" and g["gameHeaders"]["White"] == "A"
     pa = g["positionAnalysis"]
     assert len(pa) == 8 and all(set(p) == {"fen", "expected_loss", "difficulty_percentile"} for p in pa)
     assert pa[-1]["expected_loss"] is None and pa[-1]["difficulty_percentile"] is None  # checkmate

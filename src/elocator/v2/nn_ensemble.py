@@ -7,6 +7,12 @@ predictions (mean of log predictions, each clamped at 1e-4), exactly as `infer.S
 
 Board-only: `encode` reads piece placement, side to move, castling rights and the en passant square; the 42 board
 features are feats_v2 without `fullmove`.
+
+Stockfish inputs (EXP-20261208-nn-sf, `nn3_ens13`): when the model dir holds `sf31_norm.npz` (names, fill, mu, sd), the
+ensemble was trained with the 31 Stockfish 19 search features appended to the 42 board features, `uses_sf` is True
+and `score` requires `sf`: the RAW (n, 31) float32 features in the column order of `sf_names`
+(= research/sfd10/sf_feats.names.json), NaN allowed where undefined. NaN -> fill, then (x - mu) / sd, as in training.
+Without that file (`nn2_ens13`) `uses_sf` is False and `sf` is ignored.
 """
 import json
 from pathlib import Path
@@ -116,22 +122,42 @@ class NNEnsemble:
     def __init__(self, model_dir):
         md = Path(model_dir)
         z = np.load(md / "feats42_norm.npz"); self.mu, self.sd = z["mu"], z["sd"]
+        self.uses_sf = (md / "sf31_norm.npz").exists()
+        self.sf_names = None
+        if self.uses_sf:
+            z = np.load(md / "sf31_norm.npz")
+            self.sf_names = [str(n) for n in z["names"]]
+            self.sf_fill, self.sf_mu, self.sf_sd = (z[k].astype(np.float32) for k in ("fill", "mu", "sd"))
+            assert len(self.sf_names) == len(self.sf_fill) == len(self.sf_mu) == len(self.sf_sd) == 31
+        nf = 42 + (len(self.sf_names) if self.uses_sf else 0)
         self.members = []
         for js in sorted(md.glob("*.json")):
             a = json.load(open(js))["args"]
             bad = {k: a.get(k, v) for k, v in _RECIPE.items() if a.get(k, v) != v}
             if bad:
                 raise ValueError(f"{js.name}: unsupported recipe {bad}")
-            m = ResNet(32, a["ch"], a["blocks"], 42, "both", 1, a["drop"])
+            if bool(a.get("sf_file")) != self.uses_sf:
+                raise ValueError(f"{js.name}: sf_file={a.get('sf_file')!r} but sf31_norm.npz present={self.uses_sf}")
+            m = ResNet(32, a["ch"], a["blocks"], nf, "both", 1, a["drop"])
             m.load_state_dict(torch.load(js.with_suffix(".pt"), map_location="cpu"))
             self.members.append((js.stem, m.eval()))
         if not self.members:
             raise FileNotFoundError(f"no checkpoints in {md}")
 
     @torch.no_grad()
-    def score(self, encs, f42, bs=256):
-        """encs: list of enc() tuples; f42: (N, 42) float32 raw feats_v2[1:]. Returns (N,) predicted Win% loss."""
-        f = torch.from_numpy(((np.asarray(f42, np.float32) - self.mu) / self.sd).astype(np.float32))
+    def score(self, encs, f42, bs=256, sf=None):
+        """encs: list of enc() tuples; f42: (N, 42) float32 raw feats_v2[1:]; sf: (N, 31) float32 raw Stockfish
+        features in `sf_names` order (required iff `uses_sf`, ignored otherwise). Returns (N,) predicted Win% loss."""
+        f = ((np.asarray(f42, np.float32) - self.mu) / self.sd).astype(np.float32)
+        if self.uses_sf:
+            if sf is None:
+                raise ValueError("this ensemble was trained with Stockfish features: pass sf=(N, 31) raw features")
+            s = np.asarray(sf, np.float32)
+            if s.shape != (len(encs), len(self.sf_names)):
+                raise ValueError(f"sf shape {s.shape}, expected {(len(encs), len(self.sf_names))}")
+            s = np.where(np.isnan(s), self.sf_fill, s).astype(np.float32)
+            f = np.concatenate([f, ((s - self.sf_mu) / self.sf_sd).astype(np.float32)], 1)
+        f = torch.from_numpy(f)
         sq, att, leg, meta = (torch.from_numpy(np.stack([e[k] for e in encs])) for k in range(4))
         out = []
         for i in range(0, len(encs), bs):

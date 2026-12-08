@@ -8,8 +8,12 @@ from scipy.stats import spearmanr
 R = Path(__file__).resolve().parents[2]; sys.path.insert(0, str(R / "research/harness")); import harness
 ap = argparse.ArgumentParser(); ap.add_argument("name"); ap.add_argument("--sf", required=True); ap.add_argument("--threads", type=int, default=4)
 ap.add_argument("--lr", type=float, default=0.05); ap.add_argument("--n", type=int, default=2500); ap.add_argument("--every", type=int, default=250); ap.add_argument("--seed", type=int, default=0); ap.add_argument("--colsample", type=float, default=0.8)
+ap.add_argument("--subset", default="all", help="all | frac0.25 | frac0.5 | orig (original positions only)")
+ap.add_argument("--sf-only", action="store_true", help="Stockfish columns only (no board or Maia-2 features)")
 a = ap.parse_args()
 tr, va, te, y = harness.load_split(); w = np.load(harness.SPLIT_EVAL)["w"]; tr = np.sort(tr)
+if a.subset.startswith("frac"): tr = np.sort(np.random.default_rng(0).choice(tr, int(round(len(tr) * float(a.subset[4:]))), replace=False))
+elif a.subset == "orig": tr = tr[tr < 1_182_286]
 F = np.load(R / "research/gbm_search/out/feats_v3m_v2.npy", mmap_mode="r"); S = np.load(Path(__file__).parent / "sf_feats.npy", mmap_mode="r")
 SN = json.load(open(Path(__file__).parent / "sf_feats.names.json"))
 def grp(g):
@@ -19,7 +23,7 @@ def grp(g):
     if g == "all": return list(SN)
     return [n for n in SN if n.startswith(f"sf_{g}_")]
 sc = [SN.index(n) for n in grp(a.sf)]
-Xs = [np.concatenate([np.asarray(F[i]), np.asarray(S[i])[:, sc]], 1) for i in (tr, va, te)]
+Xs = [np.asarray(S[i])[:, sc] if a.sf_only else np.concatenate([np.asarray(F[i]), np.asarray(S[i])[:, sc]], 1) for i in (tr, va, te)]
 t0 = time.time()
 g = lgb.LGBMRegressor(objective="tweedie", tweedie_variance_power=1.5, learning_rate=a.lr, num_leaves=255, min_child_samples=1000,
                       subsample=0.8, subsample_freq=1, colsample_bytree=a.colsample, reg_lambda=10, n_estimators=a.n, verbose=-1, n_jobs=a.threads,
@@ -28,5 +32,6 @@ curve = [(k, float(spearmanr(g.predict(Xs[1], num_iteration=k), y[va])[0])) for 
 best = max(curve, key=lambda c: c[1])[0]
 np.savez(R / "research/harness/preds" / f"{a.name}.npz", val=g.predict(Xs[1], num_iteration=best), test=g.predict(Xs[2], num_iteration=best))
 g.booster_.save_model(str(Path(__file__).parent / f"{a.name}.txt"), num_iteration=best)
-r = harness.evaluate(a.name, notes=f"EXP-20261207-sfd10 arm {a.sf}: 127 feats + {len(sc)} SF feats {grp(a.sf)}; lr {a.lr}; trees by VAL Spearman {best} of {a.n}; curve {curve}")
+json.dump(grp(a.sf), open(Path(__file__).parent / f"{a.name}.cols.json", "w"))  # SF columns after the 127
+r = harness.evaluate(a.name, notes=f"EXP-20261207-sfd10 arm {a.sf}: {'no' if a.sf_only else '127'} feats + {len(sc)} SF feats {grp(a.sf)}; subset {a.subset} (n_train {len(tr)}); seed {a.seed} colsample {a.colsample}; lr {a.lr}; trees by VAL Spearman {best} of {a.n}; curve {curve}")
 print(f"{a.name}: best iters {best}; test spearman={r['spearman']:.4f} pearson={r['pearson']:.4f} lift={r['lift']:.3f} tweedie={r['tweedie']:.4f} ({time.time()-t0:.0f}s)", flush=True)

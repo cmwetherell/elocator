@@ -185,7 +185,7 @@ def get_complexity_score(fen: str) -> int:
 def read_root():
     return {
         "message": "Welcome to the Elocator API!",
-        "model": "elocator-v2",
+        "model": "elocator-v3",
     }
 
 # The original 3-network ensemble, kept for comparison and rollback. Since 2026-12-07 the default
@@ -206,8 +206,9 @@ def legacy_analyze_game(request: GameRequest):
     }
 
 # ---------------------------------------------------------------------------
-# Elocator v2 (the default model since 2026-12-07; the v1 ensemble above serves /legacy/ only). Expected Win% loss of the move a strong
-# human (OTB 2000+) plays, from the board alone, and its percentile among validation positions.
+# Elocator (the default model; the v1 ensemble above serves /legacy/ only). Expected Win% loss of the move a strong human
+# (OTB 2000+) plays, from the position alone (board features, Maia-2 and a depth-10 Stockfish search of the position), and
+# its percentile among validation positions. Endpoints keep their /v2/ paths; responses name the model ("elocator-v3").
 # Models load in a background thread so v1 startup is not delayed; v2 requests wait for it.
 # ---------------------------------------------------------------------------
 import threading
@@ -215,6 +216,7 @@ sys.path.append(str(Path(__file__).resolve().parents[2]))  # make `elocator` imp
 from fastapi.concurrency import run_in_threadpool
 
 _v2 = {"scorer": None, "error": None, "ready": threading.Event()}
+MODEL = "elocator-v3"  # elocator.v2.scorer.MODEL_NAME (kept literal so v1-only startup never imports the v2 package)
 
 
 def _load_v2():
@@ -253,7 +255,7 @@ def v2_info():
     s = _v2["scorer"]
     m = s.manifest if s else {}
     return {
-        "model": "elocator-v2",
+        "model": MODEL,
         "status": "ready" if s else ("error" if _v2["error"] else "loading"),
         "target": m.get("target"),
         "ledger_ids": m.get("ledger_ids"),
@@ -267,7 +269,7 @@ async def v2_complexity(request: ComplexityRequest):
     result = (await run_in_threadpool(_v2_score, [request.fen]))[0]
     if result is None:
         raise HTTPException(status_code=422, detail="position has no legal moves (checkmate or stalemate)")
-    return {**result, "model": "elocator-v2"}
+    return {**result, "model": MODEL}
 
 
 @app.post("/v2/analyze-game/")
@@ -285,7 +287,7 @@ async def v2_analyze_game(request: GameRequest):
         "expected_loss": r["expected_loss"] if r else None,
         "difficulty_percentile": r["difficulty_percentile"] if r else None,
     } for fen, r in zip(FENs, results)]
-    return {"model": "elocator-v2", "gameHeaders": headers, "positionAnalysis": game_analysis}
+    return {"model": MODEL, "gameHeaders": headers, "positionAnalysis": game_analysis}
 
 
 # Default endpoints: Elocator v2 in the original response format, so existing clients need no change.
@@ -296,7 +298,7 @@ async def get_complexity(request: ComplexityRequest):
     '''Difficulty score (1-100) for a given FEN, plus v2's expected Win% loss.'''
     r = (await run_in_threadpool(_v2_score, [request.fen]))[0]
     return {"complexity_score": r["difficulty_percentile"] if r else 1,
-            "expected_loss": r["expected_loss"] if r else 0.0, "model": "elocator-v2"}
+            "expected_loss": r["expected_loss"] if r else 0.0, "model": MODEL}
 
 
 @app.post("/analyze-game/")
@@ -308,7 +310,7 @@ async def analyze_game(request: GameRequest):
         raise HTTPException(status_code=422, detail="could not parse PGN")
     results = await run_in_threadpool(_v2_score, FENs)
     return {
-        "model": "elocator-v2",
+        "model": MODEL,
         "gameHeaders": headers,
         "positionAnalysis": [{"fen": fen, "complexity": r["difficulty_percentile"] if r else 1,
                               "expected_loss": r["expected_loss"] if r else 0.0} for fen, r in zip(FENs, results)],

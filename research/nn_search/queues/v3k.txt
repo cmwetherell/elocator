@@ -1,0 +1,1 @@
+--name nn3_best_flip_s1 --arch resnet --planes full --feats both --loss tweedie --ch 128 --blocks 6 --epochs 4 --lr 0.001 --wd 0.05 --drop 0.2 --aux-w 1.0 --hflip 1 --seed 1 --frame stm --pool spatial --ema 0.999 --bs 1024 --split-file split_v2.npz --weights repeat --sf-file sf31.npy --final-fp32 1

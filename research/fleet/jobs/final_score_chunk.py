@@ -1,5 +1,5 @@
 """Fleet chunk: score one file of FENs (one per line, already normalized) with the deployed final model
-(src/elocator/v2 Scorer, single thread). Writes float32 arrays: expected_loss, blend, nn, gbm_1, gbm_2 and a
+(src/elocator/v2 Scorer, single thread, one Stockfish process at $ELOCATOR_STOCKFISH). Writes float32 arrays: expected_loss, blend, nn, gbm_1, gbm_2 and a
 'live' mask (positions with no legal move get NaN)."""
 import sys, time
 from pathlib import Path
@@ -11,7 +11,7 @@ from elocator.v2.scorer import Scorer
 src, out = sys.argv[1], Path(sys.argv[2])
 fens = [l.rstrip("\n") for l in open(src)]
 t0 = time.time()
-s = Scorer(model_dir="/opt/el/final/src/elocator/api/model/v2", threads=1, batch_size=512)
+s = Scorer(model_dir="/opt/el/final/src/elocator/api/model/v2", threads=1, batch_size=512, sf_procs=1)
 live = np.array([any(True for _ in chess.Board(f).legal_moves) for f in fens])
 idx = np.where(live)[0]
 res = {k: np.full(len(fens), np.nan, np.float32) for k in ("expected_loss", "blend", "nn", "gbm_1", "gbm_2")}

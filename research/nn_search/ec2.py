@@ -20,9 +20,13 @@ REGION = os.environ.get("NN_REGION", "eu-west-3"); BUCKET = "elocator-data"; PFX
 AMI_NAME = "Deep Learning OSS Nvidia Driver AMI GPU PyTorch 2.11 (Ubuntu 24.04)*"
 PROFILE = "bg-datagen-ec2"  # existing instance profile with s3 access to elocator-data (not modified)
 # NN_DATA=v2 selects dataset v2 (EXP-20261207-sf19-relabel-nn): local data_v2/, s3 prefix nn-search/data_v2/
+# NN_DATA=v3 (EXP-20261208-nn-sf): dataset v2 plus the Stockfish inputs sf31.npy / sf31_norm.npz (build_data_v3.py), same prefix
 DATA_V = os.environ.get("NN_DATA", "v1")
 DATA_DIR, DATA_PFX = ("data", "data") if DATA_V == "v1" else ("data_v2", "data_v2")
-DATA_FILES = ["enc.npz", "feats42.npy", "y.npy", "split_v1.npz", "gbm42_oof.npy"] if DATA_V == "v1" else ["enc.npz", "feats42.npy", "y.npy", "split_v2.npz"]
+DATA_FILES = {"v1": ["enc.npz", "feats42.npy", "y.npy", "split_v1.npz", "gbm42_oof.npy"],
+              "v2": ["enc.npz", "feats42.npy", "y.npy", "split_v2.npz"],
+              "v3": ["enc.npz", "feats42.npy", "y.npy", "split_v2.npz", "sf31.npy", "sf31_norm.npz"]}[DATA_V]
+UPLOAD_ONLY = os.environ.get("NN_UPLOAD_ONLY", "")  # comma list: upload just these files (the rest are already in s3)
 
 
 def aws(args, region=REGION, check=True):
@@ -34,6 +38,8 @@ def aws(args, region=REGION, check=True):
 
 def upload_data():
     for f in DATA_FILES:
+        if UPLOAD_ONLY and f not in UPLOAD_ONLY.split(","):
+            continue
         p = D / DATA_DIR / f
         if not p.exists():
             print("skip (missing)", f); continue

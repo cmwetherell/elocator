@@ -8,6 +8,10 @@ Input planes (side-to-move frame, [C, 8 ranks, 8 files]):
   full : basic + 12 attack-count planes (by piece type and side, /2) + 2 legal-move from/to planes (/4) (32)
 Feature vector (feats42, standardized on train): `--feats in` concatenates it into the head; `--feats aux`
 predicts it from the trunk as an auxiliary target; `--feats both`; `--feats none`.
+`--sf-file sf31.npy` (EXP-20261208-nn-sf) appends the 31 Stockfish search features to that vector (73 wide):
+NaN -> per-column fill, then (x - mu) / sd, both from <stem>_norm.npz in --data (build_data_v3.py).
+`--final-fp32 1`: after training, the selected epoch's val/test preds are recomputed in fp32 (no autocast, no TF32,
+fp32 features) -> preds/<name>_fp32.npz, so the saved predictions equal what fp32 CPU inference serves.
 Augmentation: horizontal mirror only for positions with no castling rights (`--hflip`).
 Losses: tweedie (log link, p=1.5), mse, hurdle (BCE on y>0.1 + gamma deviance on the positives).
 Selection: best val Spearman over epochs (EMA weights); val/test preds of that epoch go to preds/<name>.npz.
@@ -22,7 +26,7 @@ D = Path(__file__).resolve().parent
 
 # ---------------------------------------------------------------- data
 class Data:
-    def __init__(self, dev, ddir, split_file="split_v1.npz", y_file="y.npy"):
+    def __init__(self, dev, ddir, split_file="split_v1.npz", y_file="y.npy", sf_file=""):
         z = np.load(ddir / "enc.npz")
         self.sq = torch.from_numpy(z["sq"]).to(dev)                      # (N,64) u8
         self.att = torch.from_numpy(z["att"]).to(dev)                    # (N,12,64)
@@ -33,7 +37,14 @@ class Data:
         self.w = s["w"].astype(np.float64) if "w" in s.files else None  # per-row training weight (dedup group size)
         f = np.load(ddir / "feats42.npy").astype(np.float32)
         mu, sd = f[self.tr].mean(0), f[self.tr].std(0) + 1e-6
-        self.f = torch.from_numpy((f - mu) / sd).to(dev).half()
+        f = (f - mu) / sd
+        if sf_file:  # Stockfish search features: fixed NaN fill + train mean/sd from build_data_v3.py
+            nz = np.load(ddir / (Path(sf_file).stem + "_norm.npz"))
+            s_ = np.load(ddir / sf_file).astype(np.float32)
+            s_ = np.where(np.isnan(s_), nz["fill"], s_).astype(np.float32)
+            f = np.concatenate([f, ((s_ - nz["mu"]) / nz["sd"]).astype(np.float32)], 1); del s_
+        self.f32 = f  # fp32 copy (CPU) for --final-fp32
+        self.f = torch.from_numpy(f).to(dev).half()
         self.y = torch.from_numpy(np.load(ddir / y_file).astype(np.float32)).to(dev)
         self.ynp = np.load(ddir / y_file)
         o = ddir / "gbm42_oof.npy"  # residual offset: log of the GBM's out-of-fold prediction
@@ -208,6 +219,8 @@ def main():
     ap.add_argument("--split-file", default="split_v1.npz", help="split npz inside --data (train/val/test indices)")
     ap.add_argument("--y-file", default="y.npy", help="label array inside --data")
     ap.add_argument("--offset", type=int, default=0, help="residual on log(GBM OOF pred); tweedie only")
+    ap.add_argument("--sf-file", default="", help="Stockfish feature array inside --data, appended to feats42 (see docstring)")
+    ap.add_argument("--final-fp32", type=int, default=0, help="recompute the selected epoch's val/test preds in fp32")
     ap.add_argument("--weights", default="none", choices=["none", "repeat", "loss"],
                     help="per-row train weights split['w'] (dedup group size). repeat: each epoch's shuffle holds row i w_i times "
                          "(integer w; stochastic rounding otherwise), so a collapsed duplicate counts as often as it was played; "
@@ -220,7 +233,7 @@ def main():
     scaler = torch.amp.GradScaler("cuda", enabled=bool(a.amp) and ADT == torch.float16)
     torch.manual_seed(a.seed); np.random.seed(a.seed)
     out = Path(a.out); (out / "preds").mkdir(parents=True, exist_ok=True); (out / "logs").mkdir(parents=True, exist_ok=True)
-    data = Data(dev, Path(a.data), a.split_file, a.y_file)
+    data = Data(dev, Path(a.data), a.split_file, a.y_file, a.sf_file)
     tr = data.tr
     if a.frac < 1:  # nested subsets: fixed permutation (seed 2026), take a prefix
         tr = np.random.default_rng(2026).permutation(tr)[: int(round(a.frac * len(tr)))]
@@ -286,6 +299,16 @@ def main():
             torch.save(ema.module.state_dict(), out / "logs" / f"{a.name}.pt")
         if a.max_steps and step >= a.max_steps: break
     log.update(best_val_spearman=best[0], best_epoch=best[1], minutes=(time.time() - t0) / 60)
+    if a.final_fp32:
+        torch.backends.cudnn.allow_tf32 = False; torch.backends.cuda.matmul.allow_tf32 = False
+        m32 = ema.module; m32.load_state_dict(torch.load(out / "logs" / f"{a.name}.pt", map_location=dev)); m32.float()
+        data.f = torch.from_numpy(data.f32).to(dev); a.amp = 0
+        pv, pt = predict(m32, data, data.va, a), predict(m32, data, data.te, a)
+        np.savez(out / "preds" / f"{a.name}_fp32.npz", val=pv.astype(np.float32), test=pt.astype(np.float32))
+        pa = np.load(out / "preds" / f"{a.name}.npz")["val"]
+        log.update(fp32_val=metrics(pv, yv), fp32_vs_amp_val_max_rel=float(np.abs(pv / pa - 1).max()))
+        print(f"[{a.name}] fp32 re-prediction: val spearman {log['fp32_val']['spearman']:.4f}, "
+              f"max rel diff vs amp preds {log['fp32_vs_amp_val_max_rel']:.2e}", flush=True)
     json.dump(log, open(out / "logs" / f"{a.name}.json", "w"), indent=1)
     print(f"[{a.name}] best val spearman {best[0]:.4f} at epoch {best[1]} ({(time.time()-t0)/60:.1f} min)", flush=True)
 

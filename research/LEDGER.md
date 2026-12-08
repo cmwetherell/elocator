@@ -27,6 +27,7 @@ Shared rules for the 2026-12 model search:
 | 2026-12-06 | EXP-20261206-nn-search | wave 5 (w5a-w5e): 3x g4dn.xlarge + 2x g6.xlarge spot eu-west-3c, launched 22:42-22:47 UTC, cap 60 min, self-terminated | 0.09 |
 | 2026-12-06 | EXP-20261206-nn-search | NN track total (instance-hours x spot price, `research/nn_search/cost.py`); no Project=elocator instance left (checked eu-west-3, eu-north-1, us-west-2) | 0.59 |
 | 2026-12-07 | EXP-20261207-sf19-relabel-nn | nn2-v2a..v2e: 5x g4dn.xlarge spot eu-west-3 (g6 out of capacity), launched 08:43-08:45 UTC, cap 90 min, all queues completed (37 min wall), self-shutdown then terminated; 3.29 instance-hours x $0.0686 (`cost.py`); no Project=elocator instance left (checked eu-west-3, eu-north-1, us-west-2) | 0.23 |
+| 2026-12-08 | EXP-20261208-nn-sf | nn3-v3a..v3e: 5x g4dn.xlarge spot eu-west-3, launched 13:35-13:37 UTC, cap 90 min; v3c/v3e reclaimed about 13:47 UTC. Reruns: v3f/v3g/v3i g4dn.xlarge eu-west-3b (cap 60 min), v3h g4dn.xlarge us-west-2 (reclaimed), then v3j/v3k g4dn.xlarge us-west-2 (cap 45 min), 15:16-15:33 UTC. All completed queues self-shut down; v3j/v3k sat in shutting-down and I terminated them explicitly. 11 launches, 4.41 instance-hours (`cost.py`); no Project=elocator instance or open spot request left (checked eu-west-3, us-west-2, eu-north-1, us-east-1, us-east-2) | 0.40 |
 
 ## Entries
 
@@ -526,3 +527,101 @@ Multi-game (1,509 test units): C-A -20.8 [-25.6,-16.0]; D-C -1.1 [-3.8,+1.6]; D-
 d10 - ridge_final2 (deployed board-only blend) +0.056 [+0.052, +0.060]; d10 - d8 +0.006 [+0.003, +0.008]; d10 - d10 eval-only +0.009 [+0.007, +0.011].
 Predicted/observed mean loss by mover's eval band (cp <-400 / -400..-200 / -200..-100 / -100..-50 / +-50 / 50..100 / 100..200 / 200..400 / >400): no SF 2.09/0.91 3.39/3.98 3.46/4.88 3.11/3.63 2.60/2.12 2.96/2.88 3.22/4.31 3.08/4.57 2.01/2.35; +d10 1.54/0.91 4.33/3.98 4.81/4.88 3.76/3.63 2.30/2.12 3.12/2.88 3.88/4.31 3.53/4.57 1.44/2.35.
 **Reading.** Predictions far exceeded (search eval is worth ~+0.05 Spearman, most of it from the evaluation itself; the move gaps add ~0.009). The decision rule's gain bar is met by a single GBM. The "who stands better" error is largely fixed on the losing side, partly on the winning side. Not yet decided: depth, full retrain (longer GBM, NN with SF inputs, blend), deployment, paper framing.
+
+### EXP-20261208-nn-sf: retrain the 13-member NN ensemble with the Stockfish 19 search features as inputs (pre-registered before training)
+- Why: EXP-20261207-sfd10 showed the depth 6/8/10 MultiPV-3 search features raise the GBM from 0.255 to 0.316 test
+  Spearman; the user approved an engine-assisted production model ("still board only, we're just using more tools").
+  The lead retrains the GBMs; this entry is the NN half of the blend.
+- Pre-registration:
+  - Composition fixed in advance: the same 13 recipes, seeds and epoch counts as `nn2_ens13`
+    (EXP-20261207-sf19-relabel-nn, `queues/v2_all.txt`), names `nn3_<member>`; no new selection. Epoch per member chosen
+    by val Spearman per epoch, as before. `nn3_ens13` = geometric mean of the 13 (clip 1e-4).
+  - Only change: the scalar input vector gets the 31 columns of `research/sfd10/sf_feats.npy` (all of static, d6, d8,
+    d10; order of `sf_feats.names.json`) appended after the 42 standardized board features (73 wide; used by the head
+    input and, as with feats42 under `--feats both`, by the auxiliary target). Board planes unchanged. NaN occurs only in
+    sf_static_cp/_win/_decided (4.92% of rows: side to move in check, flagged by sf_static_none); filled with cp 0,
+    win 50, decided 0, then standardized with mean/sd of the filled columns on the split_v2 train rows
+    (`build_data_v3.py`, `data_v2/sf31_norm.npz`).
+  - Row alignment checked before training: all_fens.txt row i re-encoded equals data_v2/enc.npz row i on 3,000 random
+    rows (all three row groups); SF19 label FEN equals all_fens row on 1,646/1,646 sampled original rows; sf_d10_cp vs
+    the SF19 depth-20 cp_before over 1,154,123 original rows: Pearson 0.9676, sign agreement 0.998 where |cp|>100
+    (control with labels shifted one row: -0.0008).
+  - Saved predictions: after training, each member's selected epoch is re-predicted in fp32 (no autocast, no TF32)
+    (`train_nn.py --final-fp32 1`); those are the registered `nn3_*` preds, so they equal fp32 CPU serving. The
+    mixed-precision preds are used only to pick the epoch.
+  - Endpoints: test Spearman / Pearson / lift of `nn3_ens13` on split_v2 (`ELOCATOR_SPLIT=v2`), with paired bootstrap
+    vs `nn2_ens13`; compared also with the GBM `sfd10_d10` (0.3159).
+  - Prediction (before any result): `nn3_ens13` test Spearman 0.30 (plausible range 0.285-0.315), i.e. about +0.07
+    over `nn2_ens13` (0.2265 registered), roughly the GBM's gain, ending slightly below `sfd10_d10`; Pearson about 0.27;
+    lift above 9x. Members: the e4/e6 members still peak early (epoch 2-3).
+  - Serving parity: `NNEnsemble` (src/elocator/v2/nn_ensemble.py) on `model/nn3_ens13/` reproduces the saved nn3_ens13
+    preds on 2,000 random val/test rows to about 1e-5 relative.
+  - Budget: $5 hard. Spot GPUs only, `Project=elocator`, lifetime cap, terminate on shutdown.
+- Setup: `build_data_v3.py` (build / verify), `train_nn.py --split-file split_v2.npz --weights repeat --sf-file sf31.npy
+  --final-fp32 1`, `ec2.py` with `NN_DATA=v3` (s3 prefix `nn-search/data_v2/` plus sf31 files), queues
+  `research/nn_search/queues/v3[a-e].txt`, `ens_nn3.py` (build / register / check).
+  Reruns after spot reclaims (same command lines, so same recipes and seeds): v3c/v3e (reclaimed at epoch 3-4, about
+  11 min in) as v3f, v3g (one e8 member each), v3h, v3i (two e4 members each); v3h reclaimed again in us-west-2, its
+  two members rerun as v3j, v3k. Every member's final run completed all its epochs.
+- Results (2026-12-08; split_v2, SF19 labels, `ELOCATOR_SPLIT=v2`, test n=118,230; fp32 preds):
+  - | model | test Spearman | test Pearson | test lift | test Tweedie | val Spearman | val Pearson |
+    |---|---|---|---|---|---|---|
+    | `nn3_ens13` | 0.2832 | 0.3195 | 15.26x | 3.997 | 0.2825 | 0.3159 |
+    | `nn2_ens13` (no SF) | 0.2265 | 0.2138 | 6.50x | 4.424 | 0.2198 | 0.2062 |
+    | `sfd10_d10` (GBM, 9 SF columns) | 0.3159 | 0.2931 | 10.72x | 4.122 | 0.3171 | 0.2933 |
+  - Paired bootstrap (300 resamples, seed 0), 95% CI: `nn3_ens13` - `nn2_ens13` Spearman [+0.052, +0.061], Pearson
+    [+0.092, +0.121]; `nn3_ens13` - `sfd10_d10` Spearman [-0.036, -0.030], Pearson [+0.015, +0.038].
+  - Members (val Spearman of the fp32 preds / selected epoch / test Spearman, test Pearson): long_e10lr5_s10 0.2975/10/0.2972,0.245;
+    long_e10lr5_s11 0.2948/10/0.2934,0.256; long_e8_s10 0.2878/8/0.2858,0.276; long_e8_s12 0.2847/8/0.2848,0.268;
+    long_e8_s11 0.2835/8/0.2832,0.285; best_e6_lr5 0.2740/6/0.2742,0.300; best_s1 0.2647/4/0.2662,0.322;
+    best_s2 0.2647/4/0.2658,0.313; best_s3 0.2645/4/0.2658,0.310; r_aux1_noflip_e4 0.2636/4/0.2652,0.317;
+    r_both_auxw1_e4 0.2609/4/0.2627,0.325; best_flip_s2 0.2608/4/0.2627,0.330; best_flip_s1 0.2607/4/0.2625,0.326.
+    Every member peaked at its last epoch (val Spearman still rising). fp32 vs mixed-precision val preds: max relative
+    difference 0.4-1.8%; val Spearman equal to 4 decimals (one member +0.0001).
+  - Rank-vs-fit split inside the ensemble: the long (e8/e10) members rank best (test Spearman up to 0.297) but have
+    lower Pearson/lift; the e4 members have the best Pearson (0.31-0.33) and lift (16-18x). The geometric mean sits in
+    between (Spearman 0.283, below the best single members; Pearson 0.320).
+  - Test Spearman correlation of predictions with `sfd10_d10`: 0.881 (nn2_ens13 vs sfd10_d10: 0.660). Diagnostic only:
+    a VAL rank average 0.3 nn3 + 0.7 GBM gives val Spearman 0.3139 vs the GBM's 0.3171 alone.
+  - Serving parity: `NNEnsemble("research/nn_search/model/nn3_ens13")` from FEN (src encoder + feats_v2 + raw
+    sf_feats.npy row) vs the saved nn3_ens13 preds on 2,000 random val/test rows (97 with NaN static eval): max relative
+    difference 2.6e-6 (median 2.1e-7), max absolute 1.4e-5. The same check on nn2_ens13 (loaded unchanged, `uses_sf`
+    False) vs its mixed-precision preds: 8.7e-4, as before.
+  - Model dir: `research/nn_search/model/nn3_ens13/` (13 x .pt + .json, `feats42_norm.npz`, `sf31_norm.npz` with names,
+    fill, mu, sd; 127 MB).
+- Conclusion: the prediction was half right. The gain over nn2_ens13 was +0.057 test Spearman (predicted about +0.07)
+  and Pearson rose more than predicted (0.320 vs about 0.27; lift 15.3x vs >9x). The ensemble stays 0.033 Spearman below
+  the single GBM `sfd10_d10` but beats it clearly on Pearson, lift and Tweedie deviance (3.997 vs 4.122). The member
+  prediction failed: no member peaked early, all were still improving at their last epoch, so the NN is undertrained
+  with SF inputs (longer schedules untested; no new selection was pre-registered). With the predictions correlating
+  0.88 with the GBM, the NN's ranking adds little on top of the GBM; its value in the blend is more likely on the fit
+  side (deviance/Pearson). The blend decision belongs to EXP-20261208-final-sf.
+- Cost: $0.40 (11 launches, 4.41 instance-hours, `cost.py`; eu-west-3 $0.066-0.078/h, us-west-2 $0.195-0.200/h) plus
+  a few cents of EBS/S3 transfer; budget $5.
+
+### EXP-20261208-final-sf: production model with Stockfish search inputs (pre-registered)
+- Why: EXP-20261207-sfd10 met its bar; the user approved depth-10 MultiPV-3 Stockfish inputs for the production model and a
+  full retrain ("still board only, we're just using more tools"). Inputs stay position-only: no move counters, no rating.
+- Serving parity: `src/elocator/v2/sf_features.py` (own UCI driver, 4 processes) reproduces `research/sfd10/sf_feats.npy`
+  exactly on 600 random train/val/test rows (laptop Stockfish 19 arm64 vs fleet builds).
+- Plan fixed now, before the arms below finish:
+  1. GBM feature set: the one with the highest VAL Spearman among sfd10_d10 (9 SF columns), sfd10_static_d10 (13),
+     sfd10_all (31), same recipe (lr 0.05, 2,500 trees).
+  2. Final GBMs on that set: lr 0.05, up to 6,000 trees chosen by val Spearman, two members (seed 0 / colsample 0.8 and
+     seed 1 / colsample 0.6).
+  3. NN: nn3_ens13 (EXP-20261208-nn-sf), the 13 nn2 recipes with the 31 SF columns added to the scalar input.
+  4. Blend: ridge(1.0) on log1p of the members, fit on VAL (as ridge_final2). Members: the two final GBMs + nn3_ens13;
+     drop nn3_ens13 if its ridge coefficient is <= 0 or it lowers VAL Spearman. Isotonic calibration and percentiles on
+     VAL as before.
+  5. Test is read once, after the choice, with paired bootstrap CIs against ridge_final2 (the deployed board-only blend).
+- Prediction: the final blend lands at test Spearman 0.32-0.33 (single d10 GBM 0.316; d10+d8 GBM ridge blend 0.319).
+- Result (2026-12-08). Feature-set arms (2,500 trees, VAL Spearman): d10 0.3171, static+d10 0.3179, all 31 0.3244 -> all 31.
+  Final GBMs (6,000 trees, still rising at the cap): sf_final_s0 test 0.3387, sf_final_s1 0.3394 (Pearson 0.258/0.252).
+  nn3_ens13 (EXP-20261208-nn-sf): test 0.2832 / Pearson 0.3195 / Tweedie 3.997. Blend on VAL: GBMs only 0.3429 / Pearson
+  (calibrated) 0.287 / deviance 4.156; + nn3 0.3341 / 0.310 / 4.039. nn3 lowers VAL Spearman, so by the rule it is dropped.
+  The trade is real (better fit, worse ranking); the rule was fixed before seeing it.
+  **final_sf (ridge of sf_final_s0 + sf_final_s1), test: Spearman 0.343, Pearson 0.284, lift 9.50x (D1 0.66, D10 6.29),
+  Tweedie 4.209.** vs ridge_final2 (deployed board-only blend): Spearman +[0.079, 0.087], Pearson +[0.044, 0.060].
+  Prediction (0.32-0.33) was too low.
+- Serving (laptop, 1 thread, 1 Stockfish process): load 3 s (no NN ensemble), one position 0.1 s, 164 positions 15 s
+  (12.8 s Stockfish); peak RSS 1.29 GB + 0.26 GB per Stockfish process.

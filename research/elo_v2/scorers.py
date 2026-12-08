@@ -128,20 +128,22 @@ class V1(Scorer):
 
 # ------------------------------------------------------------------------------------------------------------
 class Final(Scorer):
-    """The final (deployed) model. Lichess positions were scored on the fleet with src/elocator/v2 (job lichess-final2:
-    March fens.txt rows first, then oct_fens.txt); the raw index is the uncalibrated ridge blend, and the calibration is
-    refitted here on the split_v2 VAL Stockfish 19 labels (the same isotonic fit the deployed model uses)."""
+    """The final model without search inputs (board + Maia-2 features; deployed 2026-12-07, spec "final_bo"; its caches keep
+    the name "final"). Lichess positions were scored on the fleet with src/elocator/v2 (job lichess-final2: March fens.txt
+    rows first, then oct_fens.txt); the raw index is the uncalibrated ridge blend, and the calibration is refitted here on
+    the split_v2 VAL Stockfish 19 labels (the same isotonic fit the deployed model uses)."""
     name = "final"
     N_MARCH = 23_065_827
+    RAW, PREDS = "raw_final_blend_all.npy", "ridge_final2"
 
     def raw_lichess(self, fens_path, moves, prefix=""):
-        r = np.load(CACHE / "raw_final_blend_all.npy")
+        r = np.load(CACHE / self.RAW)
         r = r[:self.N_MARCH] if prefix == "" else r[self.N_MARCH:]
         assert len(r) == int(moves["pos"].max()) + 1 and not np.isnan(r).any(), "fleet scores missing or misaligned"
         return r
 
     def raw_cx(self, idx):
-        z = np.load(ROOT / "research/harness/split_v2.npz"); p = np.load(ROOT / "research/harness/preds/ridge_final2.npz")
+        z = np.load(ROOT / "research/harness/split_v2.npz"); p = np.load(ROOT / f"research/harness/preds/{self.PREDS}.npz")
         for split, arr in ((z["val"], p["val"]), (z["test"], p["test"])):
             if len(idx) == len(split) and np.array_equal(idx, split):
                 return arr.astype(float)
@@ -260,13 +262,22 @@ class FuncScorer(Scorer):
         return np.asarray(self.fn(list(fens)), float)
 
 
+class FinalSF(Final):
+    """The final model with Stockfish search inputs (EXP-20261208-final-sf; spec "final_sf"). Lichess positions scored on
+    the fleet (job lichess-final3, same row order as lichess-final2)."""
+    name = "final_sf"
+    RAW, PREDS = "raw_final_sf_blend_all.npy", "final_sf"
+
+
 def get_scorer(spec):
     if spec == "v1":
         return V1()
     if spec == "board_gbm":
         return BoardGBM()
-    if spec == "final":
+    if spec in ("final", "final_bo"):
         return Final()
+    if spec == "final_sf":
+        return FinalSF()
     if spec.startswith("gbm:"):
         path = Path(spec[4:])
         return FeatureGBM(path, "gbm_" + path.stem)

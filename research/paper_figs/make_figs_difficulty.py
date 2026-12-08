@@ -42,7 +42,7 @@ def bins(v, edges):
 
 
 mvno = ply // 2 + 1
-fig, axs = plt.subplots(2, 3, figsize=(7.2, 4.6))
+fig, axs = plt.subplots(3, 3, figsize=(7.2, 6.9))
 e = [1, 8, 13, 18, 23, 28, 35, 45, 60, 400]
 panel(axs[0, 0], "move_number", "(a) Game phase", "Move number", bins(mvno, e), ["1-7", "8-12", "13-17", "18-22", "23-27", "28-34", "35-44", "45-59", "60+"], rot=45)
 e = [-3001, -400, -200, -100, -50, 50, 100, 200, 400, 3001]
@@ -57,6 +57,17 @@ panel(axs[1, 1], "safe", "(e) A minefield of moves", "Moves that leave the moved
 t1 = f("m2_top1_2000"); e = [0, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 1.01]
 panel(axs[1, 2], "obvious", "(f) Is there an obvious move?", "Maia-2 top-move probability", bins(t1, e),
       ["<.2", ".2-.3", ".3-.4", ".4-.5", ".5-.6", ".6-.7", ".7-.8", ">.8"], rot=45)
+# the depth-10 search features (model inputs): is there only one good move?
+g12 = f("sf_d10_gap12"); e = [-0.01, 1, 2, 5, 10, 20, 101]
+m1 = f("sf_d10_nlines") >= 2
+panel(axs[2, 0], "gap12", "(g) Only one good move?", "Best minus 2nd-best move (Win% pts, depth 10)", [m & m1 for m in bins(g12, e)],
+      ["<1", "1-2", "2-5", "5-10", "10-20", "20+"], rot=45)
+w = np.stack([f("sf_d10_win"), f("sf_d10_win") - g12, f("sf_d10_win") - f("sf_d10_gap13")], 1)
+ngood = (np.abs(w[:, 0:1] - w) <= 3).sum(1)
+m3 = f("sf_d10_nlines") >= 3
+panel(axs[2, 1], "ngood", "(h) How many good moves?", "Top-3 moves within 3 Win% pts of the best", [m3 & (ngood == k) for k in (1, 2, 3)], ["1", "2", "3"])
+dec = f("sf_d10_decided"); e = [0, 5, 10, 20, 30, 40, 51]
+panel(axs[2, 2], "decided", "(i) Is the game decided?", "|Win% - 50| at depth 10 (Win% pts)", bins(dec, e), ["<5", "5-10", "10-20", "20-30", "30-40", "40+"], rot=45)
 for a in axs[:, 0]: a.set_ylabel("Mean Win% loss")
 axs[0, 0].legend(frameon=False, fontsize=6.8, loc="lower center")
 fig.tight_layout(); fig.savefig(FIG / "diff_concepts.pdf"); plt.close(fig)
@@ -86,9 +97,11 @@ ax.set_xlabel("Material on the board (pawn units, both sides)"); ax.set_ylabel("
 ax.legend(frameon=False, fontsize=6.2); fig.tight_layout(); fig.savefig(FIG / "diff_material_queens.pdf"); plt.close(fig)
 
 # concept attribution: tree SHAP of the main GBM member, grouped
-C = np.load(OUT / "out/shap_gbm1_30k.npy"); a = np.abs(C).mean(0)
-G = {"Human move uncertainty (Maia-2 policy)": lambda n: n.startswith("m2_") and n.split("_")[1] in ("ent", "top1", "top3", "n90", "kl", "top1diff", "agree", "p1000"),
-     "Who stands better (static and Maia-2 value)": lambda n: n.startswith("pesto") or n == "mat_diff" or n.startswith("m2_val"),
+C = np.load(OUT / "out/shap_final_30k.npy"); a = np.abs(C).mean(0)
+G = {"Engine search: evaluation (depth 6-10, static)": lambda n: n.startswith("sf_") and not n.endswith(("gap12", "gap13", "gap12_cp", "nlines")),
+     "Engine search: gap to the next-best moves": lambda n: n.startswith("sf_") and n.endswith(("gap12", "gap13", "gap12_cp", "nlines")),
+     "Human move uncertainty (Maia-2 policy)": lambda n: n.startswith("m2_") and n.split("_")[1] in ("ent", "top1", "top3", "n90", "kl", "top1diff", "agree", "p1000"),
+     "Who stands better (hand-written eval, Maia-2 value)": lambda n: n.startswith("pesto") or n == "mat_diff" or n.startswith("m2_val"),
      "Maia-2 position embedding (PCA)": lambda n: n.startswith("m2_pca"),
      "Tactics (captures, threats, pins, forks, checks)": lambda n: n in ("n_captures", "n_capt_undefended", "n_capt_higher", "them_captures", "hang_us", "hang_them",
          "att_by_lower_us", "att_by_lower_them", "pinned_us", "pinned_them", "see_best_us", "see_npos_us", "see_best_them", "see_npos_them", "n_forks",
@@ -104,11 +117,11 @@ for g, fn in G.items():
 left = [N[i] for i in range(len(N)) if i not in used]; assert not left, left
 tot = sum(share.values()); share = {k: v / tot for k, v in sorted(share.items(), key=lambda kv: kv[1])}
 num["shap_share"] = share
-fig, ax = plt.subplots(figsize=(4.6, 2.4))
+fig, ax = plt.subplots(figsize=(4.6, 2.9))
 ax.barh(range(len(share)), [100 * v for v in share.values()], color=PRED, height=0.62)
 ax.set_yticks(range(len(share))); ax.set_yticklabels(list(share.keys()), fontsize=7)
 for i, v in enumerate(share.values()): ax.text(100 * v + 0.6, i, f"{100*v:.0f}%", va="center", fontsize=7, color="0.2")
 ax.set_xlabel("Share of mean |SHAP| (%)"); ax.xaxis.grid(True, color=GRID, lw=0.6); ax.set_axisbelow(True)
 fig.tight_layout(); fig.savefig(FIG / "diff_shap_concepts.pdf"); plt.close(fig)
 json.dump(num, open(OUT / "numbers_difficulty.json", "w"), indent=1)
-print(json.dumps({k: num[k] for k in ("shap_share", "in_check", "fork", "winning_capture", "entropy_deciles")}, indent=1))
+print(json.dumps({k: num[k] for k in ("shap_share", "in_check", "fork", "winning_capture", "entropy_deciles", "gap12", "ngood", "decided", "eval")}, indent=1))
