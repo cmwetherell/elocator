@@ -26,3 +26,6 @@ fleet/logs/
 **/cache/
 *.jsonl.v0
 !harness/results.jsonl
+sfd10/*.txt
+sfd10/chunks/
+sfd10/*.tgz

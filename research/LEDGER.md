@@ -506,3 +506,23 @@ October holdout (18,856 games): D 254.1 vs D' 262.6, D-D' -8.5 [-9.9,-7.2]; bias
 Multi-game (1,509 test units): C-A -20.8 [-25.6,-16.0]; D-C -1.1 [-3.8,+1.6]; D-D' +5.6 [+0.8,+10.3] (original model better).
 **Reading.** Conclusions of the pre-registered run hold (exposure matters, relative performance adds little). The final model's exposure features are much stronger alone, equal to the original's once accuracy is included within March, better on the later October games, worse on multi-game averages. Better OTB ranking does not translate one-for-one into better rating estimates.
 **Artifacts.** research/elo_v2/out/final/, out/final_lichessunits/, cache/raw_final_blend_all.npy; paper Section 5.8-5.9.
+
+### EXP-20261207-sfd10: does shallow Stockfish search as an input help? (pre-registered before any labels)
+
+**Question.** The final model's largest systematic error is in positions where one side is clearly but not decisively ahead (it cannot see the evaluation). How much do Stockfish 19 inputs add: static evaluation (no search, ~0.6 ms), and MultiPV-3 search at depth 6 / 8 / 10 (best-move evaluation and Win% gaps to the 2nd and 3rd best moves)? The board-only model stays the paper's core; this measures an engine-assisted variant.
+**Data.** All 1,982,961 unique boards behind the 2,023,415 feature rows (research/sfd10/build_fens.py; row-FEN alignment checked on 250 rows). Fleet job sfd10 (research/fleet/jobs/sf_d10mpv_chunk.py): 1 thread, 16 MB hash cleared per position (deterministic; checked), depths 6/8/10 recorded from the same search; 63 ms/position at depth 10 on the laptop.
+**Arms (LightGBM, gbm2_lr02 recipe, trees by val Spearman, same split_v2, test reported once).** baseline 127 features (= gbm2_lr02); +static; +d6; +d8; +d10 (each search arm: Win% of best line, cp clipped, mate flags, Win% gaps 1-2 and 1-3, number of lines).
+**Prediction.** Static eval: +0.005 to +0.015 test Spearman, larger gain in Pearson/deviance (fixes the "who stands better" error). Depth-10 with gaps: +0.03 to +0.06 Spearman (the gap directly shows only-move positions). Depth 8 within 0.01 of depth 10.
+**Decision rule.** Ship an engine-assisted variant only if the chosen depth gains >= 0.02 test Spearman over the board-only final blend or clearly improves deviance, with inference within ~2x current latency; the paper keeps the board-only model as its main result either way.
+**Results (2026-12-08; test split, gbm2_lr05 recipe, every arm hit the 2,500-tree cap so all are slightly undertrained).** Fleet job sfd10: 496 chunks, 0 failures, $0.35; depth-10 best-line cp correlates 0.967 with the depth-20 label cp_before (static 0.838, depth 6 0.930).
+| Arm | Spearman | Pearson | Lift | Tweedie | dSpearman vs gbm2_lr05 [95% CI, 200 paired resamples] |
+|---|---|---|---|---|---|
+| gbm2_lr05 (no SF) | 0.2549 | 0.2227 | 7.24 | 4.388 | - |
+| +static | 0.2718 | 0.2500 | 9.00 | 4.281 | +0.017 [+0.014, +0.020] |
+| +d6 | 0.3037 | 0.2741 | 11.07 | 4.180 | +0.049 [+0.045, +0.052] |
+| +d8 | 0.3105 | 0.2848 | 11.28 | 4.141 | +0.056 [+0.053, +0.059] |
+| +d10 eval only | 0.3074 | 0.2818 | 12.34 | 4.142 | - |
+| +d10 | 0.3159 | 0.2931 | 10.72 | 4.122 | +0.061 [+0.058, +0.065] |
+d10 - ridge_final2 (deployed board-only blend) +0.056 [+0.052, +0.060]; d10 - d8 +0.006 [+0.003, +0.008]; d10 - d10 eval-only +0.009 [+0.007, +0.011].
+Predicted/observed mean loss by mover's eval band (cp <-400 / -400..-200 / -200..-100 / -100..-50 / +-50 / 50..100 / 100..200 / 200..400 / >400): no SF 2.09/0.91 3.39/3.98 3.46/4.88 3.11/3.63 2.60/2.12 2.96/2.88 3.22/4.31 3.08/4.57 2.01/2.35; +d10 1.54/0.91 4.33/3.98 4.81/4.88 3.76/3.63 2.30/2.12 3.12/2.88 3.88/4.31 3.53/4.57 1.44/2.35.
+**Reading.** Predictions far exceeded (search eval is worth ~+0.05 Spearman, most of it from the evaluation itself; the move gaps add ~0.009). The decision rule's gain bar is met by a single GBM. The "who stands better" error is largely fixed on the losing side, partly on the winning side. Not yet decided: depth, full retrain (longer GBM, NN with SF inputs, blend), deployment, paper framing.
