@@ -1,283 +1,283 @@
 {
  "n_moves": 27616103,
  "lichess_decile_share": [
-  7808697,
-  3283764,
-  3135957,
-  2878182,
-  1898562,
-  2461254,
-  1433242,
-  2141922,
-  1113534,
-  1460989
+  7070631,
+  3300990,
+  3039012,
+  2458481,
+  2004335,
+  2670154,
+  1940744,
+  1924259,
+  1739956,
+  1467541
  ],
  "band_<1000": {
   "n": 1933660,
   "mean_loss": [
-   1.981,
-   5.62,
-   7.394,
-   7.033,
-   8.702,
-   10.014,
-   11.2,
-   12.257,
-   13.601,
-   15.036
+   2.629,
+   6.294,
+   7.195,
+   7.852,
+   7.628,
+   7.572,
+   9.308,
+   10.102,
+   10.811,
+   12.726
   ],
   "blunder_pct": [
-   2.93,
-   12.48,
-   19.21,
-   19.19,
-   25.3,
-   30.95,
-   35.02,
-   38.5,
-   42.63,
-   43.37
+   4.16,
+   12.89,
+   17.67,
+   22.13,
+   21.61,
+   22.45,
+   29.88,
+   33.79,
+   37.21,
+   42.13
   ],
-  "mean_expected": 1.6364075955170252,
+  "mean_expected": 1.797329421326339,
   "mean_actual": 6.097351786759221,
-  "ratio": 3.7260593286556793
+  "ratio": 3.3924508854140276
  },
  "band_1000-1399": {
   "n": 6040110,
   "mean_loss": [
-   1.702,
-   4.079,
-   5.399,
-   5.618,
-   6.681,
-   8.019,
-   8.991,
-   10.018,
-   11.276,
-   13.057
+   2.37,
+   4.666,
+   5.386,
+   5.915,
+   5.973,
+   6.233,
+   7.585,
+   8.361,
+   9.151,
+   10.903
   ],
   "blunder_pct": [
-   2.43,
-   8.72,
-   13.72,
-   14.98,
-   19.32,
-   25.09,
-   29.02,
-   32.74,
-   37.17,
-   40.31
+   3.86,
+   9.7,
+   13.17,
+   16.21,
+   16.48,
+   18.24,
+   24.37,
+   28.18,
+   32.08,
+   38.25
   ],
-  "mean_expected": 1.794101792594397,
+  "mean_expected": 1.9383289578598843,
   "mean_actual": 5.327682365652198,
-  "ratio": 2.9695541176334235
+  "ratio": 2.7485955591018514
  },
  "band_1400-1799": {
   "n": 9072923,
   "mean_loss": [
-   1.543,
-   3.304,
-   4.229,
-   4.723,
-   5.592,
-   6.657,
-   7.539,
-   8.48,
-   9.633,
-   11.616
+   2.139,
+   3.762,
+   4.393,
+   4.826,
+   5.043,
+   5.404,
+   6.574,
+   7.376,
+   8.15,
+   9.895
   ],
   "blunder_pct": [
-   2.17,
-   6.8,
-   10.19,
-   12.06,
-   15.87,
-   20.46,
-   24.19,
-   28.03,
-   32.48,
-   37.54
+   3.54,
+   7.78,
+   10.44,
+   12.59,
+   13.45,
+   15.35,
+   20.65,
+   24.55,
+   28.53,
+   35.55
   ],
-  "mean_expected": 1.9461320429018578,
+  "mean_expected": 2.069939400273615,
   "mean_actual": 4.829938103033299,
-  "ratio": 2.4818141814423993
+  "ratio": 2.333371741411779
  },
  "band_1800-2199": {
   "n": 7497308,
   "mean_loss": [
-   1.441,
-   2.784,
-   3.467,
-   3.99,
-   4.698,
-   5.618,
-   6.362,
-   7.203,
-   8.196,
-   10.09
+   1.972,
+   3.153,
+   3.616,
+   4.005,
+   4.287,
+   4.713,
+   5.705,
+   6.52,
+   7.296,
+   8.956
   ],
   "blunder_pct": [
-   2.02,
-   5.44,
-   7.85,
-   9.58,
-   12.77,
-   16.68,
-   19.93,
-   23.62,
-   27.69,
-   33.52
+   3.27,
+   6.41,
+   8.3,
+   9.87,
+   10.88,
+   12.74,
+   17.39,
+   21.31,
+   25.14,
+   32.47
   ],
-  "mean_expected": 2.0709951536455993,
+  "mean_expected": 2.166964915220731,
   "mean_actual": 4.354156046559319,
-  "ratio": 2.1024462751130257
+  "ratio": 2.009333891829899
  },
  "band_2200+": {
   "n": 3072102,
   "mean_loss": [
-   1.437,
-   2.406,
-   2.886,
-   3.354,
-   3.92,
-   4.635,
-   5.243,
-   5.928,
-   6.718,
-   8.534
+   1.852,
+   2.652,
+   2.964,
+   3.3,
+   3.552,
+   3.97,
+   4.848,
+   5.573,
+   6.321,
+   7.929
   ],
   "blunder_pct": [
-   2.1,
-   4.55,
-   6.12,
-   7.56,
-   10.03,
-   13.11,
-   15.84,
-   18.87,
-   22.42,
-   28.67
+   3.12,
+   5.24,
+   6.51,
+   7.58,
+   8.49,
+   10.14,
+   14.12,
+   17.5,
+   21.33,
+   28.63
   ],
-  "mean_expected": 2.1419160095335137,
+  "mean_expected": 2.2145385376274596,
   "mean_actual": 3.7927584357734756,
-  "ratio": 1.77073163415007
+  "ratio": 1.7126630994811398
  },
  "openings_n_families": 55,
  "openings_easiest": [
   {
-   "fam": "Queen's Gambit Declined",
-   "games": 12312,
-   "expected": 2.048,
-   "actual": 4.207,
-   "rating": 1715.349
-  },
-  {
-   "fam": "Slav Defense",
-   "games": 4928,
-   "expected": 2.061,
-   "actual": 3.938,
-   "rating": 1776.003
-  },
-  {
-   "fam": "Semi-Slav Defense",
-   "games": 1881,
-   "expected": 2.082,
-   "actual": 3.349,
-   "rating": 1898.072
-  },
-  {
-   "fam": "Nimzo-Indian Defense",
-   "games": 1638,
-   "expected": 2.103,
-   "actual": 3.258,
-   "rating": 1966.834
-  },
-  {
-   "fam": "Four Knights Game",
-   "games": 7762,
-   "expected": 2.119,
-   "actual": 5.198,
-   "rating": 1350.361
-  },
-  {
    "fam": "Ruy Lopez",
    "games": 9721,
-   "expected": 2.12,
+   "expected": 2.312,
    "actual": 4.268,
    "rating": 1595.569
   },
   {
-   "fam": "Queen's Pawn Game",
-   "games": 36273,
-   "expected": 2.125,
-   "actual": 4.737,
-   "rating": 1558.973
+   "fam": "Queen's Gambit Declined",
+   "games": 12312,
+   "expected": 2.323,
+   "actual": 4.207,
+   "rating": 1715.349
   },
   {
-   "fam": "King's Indian Attack",
-   "games": 2262,
-   "expected": 2.125,
-   "actual": 3.917,
-   "rating": 1891.23
+   "fam": "Queen's Gambit Accepted",
+   "games": 3823,
+   "expected": 2.342,
+   "actual": 5.017,
+   "rating": 1546.386
+  },
+  {
+   "fam": "Slav Defense",
+   "games": 4928,
+   "expected": 2.345,
+   "actual": 3.938,
+   "rating": 1776.003
+  },
+  {
+   "fam": "Rapport-Jobava System",
+   "games": 2394,
+   "expected": 2.349,
+   "actual": 4.377,
+   "rating": 1667.002
+  },
+  {
+   "fam": "Semi-Slav Defense",
+   "games": 1881,
+   "expected": 2.354,
+   "actual": 3.349,
+   "rating": 1898.072
+  },
+  {
+   "fam": "Four Knights Game",
+   "games": 7762,
+   "expected": 2.358,
+   "actual": 5.198,
+   "rating": 1350.361
+  },
+  {
+   "fam": "Scotch Game",
+   "games": 9712,
+   "expected": 2.365,
+   "actual": 4.982,
+   "rating": 1517.945
   }
  ],
  "openings_hardest": [
   {
-   "fam": "Modern Defense",
-   "games": 7169,
-   "expected": 2.477,
-   "actual": 5.151,
-   "rating": 1696.178
-  },
-  {
-   "fam": "Englund Gambit",
-   "games": 4800,
-   "expected": 2.486,
-   "actual": 5.91,
-   "rating": 1524.144
+   "fam": "Nimzowitsch Defense",
+   "games": 4295,
+   "expected": 2.723,
+   "actual": 6.038,
+   "rating": 1503.562
   },
   {
    "fam": "Owen Defense",
    "games": 3395,
-   "expected": 2.504,
+   "expected": 2.735,
    "actual": 5.459,
    "rating": 1598.004
   },
   {
-   "fam": "Blackmar-Diemer Gambit",
-   "games": 1066,
-   "expected": 2.506,
-   "actual": 6.637,
-   "rating": 1506.845
-  },
-  {
-   "fam": "Rat Defense",
-   "games": 1645,
-   "expected": 2.564,
-   "actual": 5.144,
-   "rating": 1665.276
-  },
-  {
-   "fam": "Grob Opening",
-   "games": 1203,
-   "expected": 2.65,
-   "actual": 6.267,
-   "rating": 1591.508
+   "fam": "Modern Defense",
+   "games": 7169,
+   "expected": 2.737,
+   "actual": 5.151,
+   "rating": 1696.178
   },
   {
    "fam": "King's Gambit Declined",
    "games": 1633,
-   "expected": 2.728,
+   "expected": 2.745,
    "actual": 6.626,
    "rating": 1623.511
   },
   {
+   "fam": "Rat Defense",
+   "games": 1645,
+   "expected": 2.801,
+   "actual": 5.144,
+   "rating": 1665.276
+  },
+  {
    "fam": "King's Gambit Accepted",
    "games": 2503,
-   "expected": 2.794,
+   "expected": 2.802,
    "actual": 6.157,
    "rating": 1607.85
+  },
+  {
+   "fam": "Englund Gambit",
+   "games": 4800,
+   "expected": 2.806,
+   "actual": 5.91,
+   "rating": 1524.144
+  },
+  {
+   "fam": "Grob Opening",
+   "games": 1203,
+   "expected": 3.016,
+   "actual": 6.267,
+   "rating": 1591.508
   }
  ],
- "openings_corr_expected_actual": 0.6612977065924962
+ "openings_corr_expected_actual": 0.6281119170729287
 }

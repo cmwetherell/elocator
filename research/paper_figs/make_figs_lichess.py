@@ -2,7 +2,7 @@
   (1) mean loss and blunder rate (loss >= 10 Win% points) by final-model difficulty decile, per rating band;
   (2) opening families ranked by mean expected loss over the first 15 moves (with actual loss and mean rating);
   (3) actual / expected loss by rating band (the fixed-yardstick view).
-Needs research/elo_v2/cache/raw_final_blend_all.npy (fleet job lichess-final2) and cache/openings.tsv.
+Needs the scorer's fleet scores (default final_sf: cache/raw_final_sf_blend_all.npy, job lichess-final3) and cache/openings.tsv.
 Writes paper/figures/lichess_by_rating.pdf and research/paper_figs/numbers_lichess.json."""
 import json, sys
 from pathlib import Path
@@ -15,7 +15,7 @@ M = dict(np.load(E / "cache/moves.npz")); G = pd.read_pickle(E / "cache/games.pk
 W = lambda cp: 50 + 50 * (2 / (1 + 10 ** (-cp / 400)) - 1)
 s = np.where(M["color"] == 1, -1.0, 1.0)
 loss = np.maximum(0.0, W(s * M["cpb"]) - W(s * M["cpa"]))
-sc = SC.Final(); raw = sc.raw_lichess(None, M); el = sc.calibrator().predict(raw.astype(float))[M["pos"]]
+sc = SC.get_scorer(sys.argv[1] if len(sys.argv) > 1 else "final_sf"); raw = sc.raw_lichess(None, M); el = sc.calibrator().predict(raw.astype(float))[M["pos"]]
 gi = M["g"]; elo = np.where(M["color"] == 1, G["black_elo"].values[gi], G["white_elo"].values[gi]).astype(float)
 z = np.load(R / "research/harness/split_v2.npz"); val_el = sc.calibrator().predict(sc.raw_cx(z["val"]))
 dec_edges = np.quantile(val_el, np.linspace(0, 1, 11)[1:-1])   # deciles of the OTB validation scale (difficulty percentile)

@@ -97,7 +97,7 @@ ax.set_xlabel("Material on the board (pawn units, both sides)"); ax.set_ylabel("
 ax.legend(frameon=False, fontsize=6.2); fig.tight_layout(); fig.savefig(FIG / "diff_material_queens.pdf"); plt.close(fig)
 
 # concept attribution: tree SHAP of the main GBM member, grouped
-C = np.load(OUT / "out/shap_final_30k.npy"); a = np.abs(C).mean(0)
+C = np.load(OUT / "out/shap_final_5k.npy"); a = np.abs(C).mean(0)
 G = {"Engine search: evaluation (depth 6-10, static)": lambda n: n.startswith("sf_") and not n.endswith(("gap12", "gap13", "gap12_cp", "nlines")),
      "Engine search: gap to the next-best moves": lambda n: n.startswith("sf_") and n.endswith(("gap12", "gap13", "gap12_cp", "nlines")),
      "Human move uncertainty (Maia-2 policy)": lambda n: n.startswith("m2_") and n.split("_")[1] in ("ent", "top1", "top3", "n90", "kl", "top1diff", "agree", "p1000"),

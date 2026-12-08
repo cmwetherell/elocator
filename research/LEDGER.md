@@ -625,3 +625,28 @@ Predicted/observed mean loss by mover's eval band (cp <-400 / -400..-200 / -200.
   Prediction (0.32-0.33) was too low.
 - Serving (laptop, 1 thread, 1 Stockfish process): load 3 s (no NN ensemble), one position 0.1 s, 164 positions 15 s
   (12.8 s Stockfish); peak RSS 1.29 GB + 0.26 GB per Stockfish process.
+
+### EXP-20261208-final-sf-eval: deployment checks and paper evaluations of final_sf
+- Fly deploy (release after v36; image with official Stockfish 19 x86-64 binary): cold request after stopping both
+  machines 35.5 s (site cap 50 s), warm single position 0.22 s, 121-position WCC game 6.5 s on /analyze-game and
+  /v2/analyze-game. Fly vs laptop on those 121 positions: expected_loss and percentile identical (121/121).
+  No warm-up ping or machine change needed (evidence: cold 35 s < 50 s).
+- Fleet lichess-final3 (24,139,061 Lichess positions): chunk c00109 vs laptop on 300 positions: 94% identical, max
+  blend difference 0.05 (log units), correlation 0.99999. The differing rows trace to the GBM inputs (Maia-2 features
+  computed with torch on Graviton CPU vs Apple CPU); numerically negligible for the rating experiment. Not chased.
+- Elite games (research/elite/analyze_v3.py -> elite_v3.json): Candidates 10,574 moves Spearman final 0.294 / without
+  search 0.219 / original 0.134; WCC 789 moves 0.331 / 0.221 / 0.095. Final has the lowest raw RMSE in both
+  (3.72, 3.09); bias about +1.0 Win% per move (fixed 2000+ yardstick).
+- Engine-assisted reference (3,000 test positions): engine_EL Spearman 0.157 / Pearson 0.280; final_sf 0.310 / 0.251;
+  rho difference [-0.188, -0.117].
+- Matched near-equal middlegames (36,855): final 0.254, without search 0.175, search-only GBM 0.179; with the depth-10
+  search also within +-50 cp (19,455): final 0.188, without search 0.139, search-only 0.095, original 0.092.
+- SHAP (sf_final_s0, 5,000 test rows): engine evaluation 23%, Maia-2 embedding 21%, Maia-2 policy 16%, engine gaps 14%.
+- Data scaling with search features (lr 0.1, <= 6,000 trees by VAL Spearman): 25% 0.325, 50% 0.333, 100% 0.337
+  (both steps significant), original-only 0.335 (vs all [-0.002, +0.005]); deviance 4.498 / 4.468 / 4.381.
+- Rating experiment with final_sf (run_all.py --scorer final_sf --proxy v1,final_bo): C-A -8.6 (vs about -14 for the
+  original and the without-search model), D-C -0.1 [-0.4, +0.2]; D-D' +5.8, D-D'2 +6.2, D'2-D' -0.4 [-1.0, +0.2].
+  October holdout: D'2 (without search) best, MAE 254.1 / bias +13; final_sf 261.9 / +26; original 262.6 / +62.
+  Multigame: D' 141.2, D'2 146.9, D 151.4. The best difficulty ranker is not the best rating-estimation input; the gap
+  is largest at both rating extremes (D-D'2 +12.4 below 1200, +24.3 at 2400+). Cause not established. Lichess per-move
+  Spearman: final_sf vs final_bo 0.371 vs 0.361 at 2000+, 0.443 vs 0.456 below 1400.

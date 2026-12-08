@@ -26,7 +26,14 @@
   "best_uci": "c1c3",
   "pv": "15. Rxc3 g6 16. h3 Rfc8 17. Qd2 Ne6",
   "expected_loss": 0.6537821138211386,
-  "difficulty_percentile": 4
+  "difficulty_percentile": 4,
+  "final_sf": {
+   "expected_loss": 0.5944879966187656,
+   "difficulty_percentile": 5,
+   "d10_cp": 19.0,
+   "d10_gap12": 11.28,
+   "d10_gap13": 50.15
+  }
  },
  "hard_same_eval": {
   "idx": 15182,
@@ -55,7 +62,14 @@
   "best_uci": "e2g4",
   "pv": "28. Bg4 Ngxh3+ 29. Bxh3 Qg5 30. Re5 Nxh3+",
   "expected_loss": 5.940113642960811,
-  "difficulty_percentile": 98
+  "difficulty_percentile": 98,
+  "final_sf": {
+   "expected_loss": 8.311982379518073,
+   "difficulty_percentile": 100,
+   "d10_cp": 72.0,
+   "d10_gap12": 25.93,
+   "d10_gap13": 25.93
+  }
  },
  "very_easy": {
   "idx": 23507,
@@ -84,7 +98,14 @@
   "best_uci": "g6h6",
   "pv": "52. Kxh6 Kxa3 53. g5 Kb4 54. g6 a5",
   "expected_loss": 0.2739746355685132,
-  "difficulty_percentile": 1
+  "difficulty_percentile": 1,
+  "final_sf": {
+   "expected_loss": 0.05,
+   "difficulty_percentile": 1,
+   "d10_cp": 346.0,
+   "d10_gap12": 27.36,
+   "d10_gap13": 27.36
+  }
  },
  "very_hard": {
   "idx": 49283,
@@ -113,6 +134,13 @@
   "best_uci": "f5e4",
   "pv": "24...fxe4 25. hxg6 hxg6 26. Qe1 Qg7 27. Qe3",
   "expected_loss": 6.952741402337227,
-  "difficulty_percentile": 100
+  "difficulty_percentile": 100,
+  "final_sf": {
+   "expected_loss": 4.709160017497811,
+   "difficulty_percentile": 87,
+   "d10_cp": 16.0,
+   "d10_gap12": 5.18,
+   "d10_gap13": 14.16
+  }
  }
 }
