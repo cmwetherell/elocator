@@ -495,3 +495,14 @@ Shared rules for the 2026-12 model search:
   0.2550. Prediction failed: original-only is not below 100%. Ranking saturates near 0.9M positions for this model
   family; the 812K new positions help deviance/Pearson only for the deviance-stopped model. Paper reports it that way.
   Baselines on split_v2: simple9 0.1440, board42 0.1991, board74 0.2149, maia53 0.2321.
+
+### EXP-20261207-rating-final: rating experiment rerun with the final model
+
+**Question.** Does the pre-registered rating design (EXP-20261206-elo-v2) give the same picture with the final model (ridge_final2) as the difficulty model?
+**Setup.** Same data, splits, feature sets, tuning budget and bootstrap as EXP-20261206-elo-v2. 24,139,061 Lichess positions (March + October) scored with the deployed model on the fleet (job lichess-final2, 1,207 chunks, 0 failures, $6.13). `run_all.py --scorer final --proxy v1,board_gbm`, so D' = original model, D'2 = 42-feature board proxy; `holdout_eval.py --scorer final --proxy v1,board_gbm --prefix oct_`; Lichess-units run without player split and multi-game.
+**Results (game split, test MAE in rating points).** K 323.4, A 263.0, B 290.2 (original model's B: 307.7), C 248.9, D 248.1. B-K -33.1 [-34.2,-32.1]; C-A -14.1 [-14.8,-13.4]; D-C -0.8 [-1.1,-0.5]; D-placebo -14.6; D-adj placebo -1.4 [-1.7,-1.1]; D-D' (original) -0.4 [-1.0,+0.2]; D-D'2 -3.4 [-4.0,-2.8]. Relative-performance gain share 30%.
+Player split: D-C -1.0, C-A -13.3, D-placebo -14.1, D-D' +0.2 [-0.3,+0.7]. Lichess units: D-C -0.9, C-A -13.6, D-D' +0.3 [-0.3,+0.8].
+October holdout (18,856 games): D 254.1 vs D' 262.6, D-D' -8.5 [-9.9,-7.2]; bias D +13 vs D' +62 vs A +67; D-C -1.3 [-2.0,-0.7]; C-A -23.7.
+Multi-game (1,509 test units): C-A -20.8 [-25.6,-16.0]; D-C -1.1 [-3.8,+1.6]; D-D' +5.6 [+0.8,+10.3] (original model better).
+**Reading.** Conclusions of the pre-registered run hold (exposure matters, relative performance adds little). The final model's exposure features are much stronger alone, equal to the original's once accuracy is included within March, better on the later October games, worse on multi-game averages. Better OTB ranking does not translate one-for-one into better rating estimates.
+**Artifacts.** research/elo_v2/out/final/, out/final_lichessunits/, cache/raw_final_blend_all.npy; paper Section 5.8-5.9.

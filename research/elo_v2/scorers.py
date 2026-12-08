@@ -127,6 +127,41 @@ class V1(Scorer):
 
 
 # ------------------------------------------------------------------------------------------------------------
+class Final(Scorer):
+    """The final (deployed) model. Lichess positions were scored on the fleet with src/elocator/v2 (job lichess-final2:
+    March fens.txt rows first, then oct_fens.txt); the raw index is the uncalibrated ridge blend, and the calibration is
+    refitted here on the split_v2 VAL Stockfish 19 labels (the same isotonic fit the deployed model uses)."""
+    name = "final"
+    N_MARCH = 23_065_827
+
+    def raw_lichess(self, fens_path, moves, prefix=""):
+        r = np.load(CACHE / "raw_final_blend_all.npy")
+        r = r[:self.N_MARCH] if prefix == "" else r[self.N_MARCH:]
+        assert len(r) == int(moves["pos"].max()) + 1 and not np.isnan(r).any(), "fleet scores missing or misaligned"
+        return r
+
+    def raw_cx(self, idx):
+        z = np.load(ROOT / "research/harness/split_v2.npz"); p = np.load(ROOT / "research/harness/preds/ridge_final2.npz")
+        for split, arr in ((z["val"], p["val"]), (z["test"], p["test"])):
+            if len(idx) == len(split) and np.array_equal(idx, split):
+                return arr.astype(float)
+        raise ValueError("Final.raw_cx only covers the val and test splits")
+
+    def calibrator(self):
+        if getattr(self, "_iso", None) is None:
+            from sklearn.isotonic import IsotonicRegression
+            z = np.load(ROOT / "research/harness/split_v2.npz")
+            self._iso = IsotonicRegression(out_of_bounds="clip", y_min=0.05, increasing=True).fit(self.raw_cx(z["val"]), z["y"][z["val"]])
+        return self._iso
+
+    def cx_test_check(self):
+        from scipy.stats import spearmanr
+        z = np.load(ROOT / "research/harness/split_v2.npz"); te, y = z["test"], z["y"]
+        rt = self.raw_cx(te); mu = self.calibrator().predict(rt)
+        return dict(spearman=float(spearmanr(rt, y[te])[0]), pearson=float(np.corrcoef(mu, y[te])[0, 1]),
+                    mae=float(np.abs(mu - y[te]).mean()), mean_pred=float(mu.mean()), mean_obs=float(y[te].mean()))
+
+# ------------------------------------------------------------------------------------------------------------
 class FeatureGBM(Scorer):
     """A LightGBM model over board features (feats_v2 / feats_v3 columns, matched by name)."""
     lichess_feats = None   # set by run_all.py --lichess-feats
@@ -230,6 +265,8 @@ def get_scorer(spec):
         return V1()
     if spec == "board_gbm":
         return BoardGBM()
+    if spec == "final":
+        return Final()
     if spec.startswith("gbm:"):
         path = Path(spec[4:])
         return FeatureGBM(path, "gbm_" + path.stem)

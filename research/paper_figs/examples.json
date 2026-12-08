@@ -1,0 +1,118 @@
+{
+ "easy_same_eval": {
+  "idx": 58916,
+  "row": 908954,
+  "fen": "r4rk1/pb2qppp/1p6/2np4/8/P1n1PN2/1P3PPP/1BRQ1RK1 w - - 0 15",
+  "played": "Rxc3",
+  "played_uci": "c1c3",
+  "cp_before": 19,
+  "cp_after": 22,
+  "loss": 0.0,
+  "ply": 28,
+  "top3": [
+   [
+    "Rxc3",
+    23
+   ],
+   [
+    "bxc3",
+    -49
+   ],
+   [
+    "Bxh7+",
+    -575
+   ]
+  ],
+  "best_uci": "c1c3",
+  "pv": "15. Rxc3 g6 16. h3 Rfc8 17. Qd2 Ne6",
+  "expected_loss": 0.6537821138211386,
+  "difficulty_percentile": 4
+ },
+ "hard_same_eval": {
+  "idx": 15182,
+  "row": 528826,
+  "fen": "1r1r2k1/3bqppp/8/p1pP2n1/2N2n2/1P5P/PNQ1BPP1/R3R1K1 w - - 1 28",
+  "played": "h4",
+  "played_uci": "h3h4",
+  "cp_before": 41,
+  "cp_after": -237,
+  "loss": 35.5186,
+  "ply": 54,
+  "top3": [
+   [
+    "Bg4",
+    81
+   ],
+   [
+    "Kf1",
+    -203
+   ],
+   [
+    "Qd2",
+    -249
+   ]
+  ],
+  "best_uci": "e2g4",
+  "pv": "28. Bg4 Ngxh3+ 29. Bxh3 Qg5 30. Re5 Nxh3+",
+  "expected_loss": 5.940113642960811,
+  "difficulty_percentile": 98
+ },
+ "very_easy": {
+  "idx": 23507,
+  "row": 982995,
+  "fen": "8/8/p5Kp/8/k5P1/P7/8/8 w - - 2 52",
+  "played": "Kxh6",
+  "played_uci": "g6h6",
+  "cp_before": 599,
+  "cp_after": 688,
+  "loss": 0.0,
+  "ply": 102,
+  "top3": [
+   [
+    "Kxh6",
+    601
+   ],
+   [
+    "Kh5",
+    0
+   ],
+   [
+    "Kh7",
+    0
+   ]
+  ],
+  "best_uci": "g6h6",
+  "pv": "52. Kxh6 Kxa3 53. g5 Kb4 54. g6 a5",
+  "expected_loss": 0.2739746355685132,
+  "difficulty_percentile": 1
+ },
+ "very_hard": {
+  "idx": 49283,
+  "row": 693328,
+  "fen": "5r1r/1pnkq2p/p2p2pN/2pPpp1P/2P1P3/7R/PPKQ1PP1/7R b - - 3 24",
+  "played": "f4",
+  "played_uci": "f5f4",
+  "cp_before": 24,
+  "cp_after": -376,
+  "loss": 43.1493,
+  "ply": 47,
+  "top3": [
+   [
+    "fxe4",
+    6
+   ],
+   [
+    "Ne8",
+    -144
+   ],
+   [
+    "Na8",
+    -158
+   ]
+  ],
+  "best_uci": "f5e4",
+  "pv": "24...fxe4 25. hxg6 hxg6 26. Qe1 Qg7 27. Qe3",
+  "expected_loss": 6.952741402337227,
+  "difficulty_percentile": 100
+ }
+}

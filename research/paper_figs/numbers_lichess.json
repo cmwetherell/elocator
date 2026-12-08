@@ -1,0 +1,283 @@
+{
+ "n_moves": 27616103,
+ "lichess_decile_share": [
+  7808697,
+  3283764,
+  3135957,
+  2878182,
+  1898562,
+  2461254,
+  1433242,
+  2141922,
+  1113534,
+  1460989
+ ],
+ "band_<1000": {
+  "n": 1933660,
+  "mean_loss": [
+   1.981,
+   5.62,
+   7.394,
+   7.033,
+   8.702,
+   10.014,
+   11.2,
+   12.257,
+   13.601,
+   15.036
+  ],
+  "blunder_pct": [
+   2.93,
+   12.48,
+   19.21,
+   19.19,
+   25.3,
+   30.95,
+   35.02,
+   38.5,
+   42.63,
+   43.37
+  ],
+  "mean_expected": 1.6364075955170252,
+  "mean_actual": 6.097351786759221,
+  "ratio": 3.7260593286556793
+ },
+ "band_1000-1399": {
+  "n": 6040110,
+  "mean_loss": [
+   1.702,
+   4.079,
+   5.399,
+   5.618,
+   6.681,
+   8.019,
+   8.991,
+   10.018,
+   11.276,
+   13.057
+  ],
+  "blunder_pct": [
+   2.43,
+   8.72,
+   13.72,
+   14.98,
+   19.32,
+   25.09,
+   29.02,
+   32.74,
+   37.17,
+   40.31
+  ],
+  "mean_expected": 1.794101792594397,
+  "mean_actual": 5.327682365652198,
+  "ratio": 2.9695541176334235
+ },
+ "band_1400-1799": {
+  "n": 9072923,
+  "mean_loss": [
+   1.543,
+   3.304,
+   4.229,
+   4.723,
+   5.592,
+   6.657,
+   7.539,
+   8.48,
+   9.633,
+   11.616
+  ],
+  "blunder_pct": [
+   2.17,
+   6.8,
+   10.19,
+   12.06,
+   15.87,
+   20.46,
+   24.19,
+   28.03,
+   32.48,
+   37.54
+  ],
+  "mean_expected": 1.9461320429018578,
+  "mean_actual": 4.829938103033299,
+  "ratio": 2.4818141814423993
+ },
+ "band_1800-2199": {
+  "n": 7497308,
+  "mean_loss": [
+   1.441,
+   2.784,
+   3.467,
+   3.99,
+   4.698,
+   5.618,
+   6.362,
+   7.203,
+   8.196,
+   10.09
+  ],
+  "blunder_pct": [
+   2.02,
+   5.44,
+   7.85,
+   9.58,
+   12.77,
+   16.68,
+   19.93,
+   23.62,
+   27.69,
+   33.52
+  ],
+  "mean_expected": 2.0709951536455993,
+  "mean_actual": 4.354156046559319,
+  "ratio": 2.1024462751130257
+ },
+ "band_2200+": {
+  "n": 3072102,
+  "mean_loss": [
+   1.437,
+   2.406,
+   2.886,
+   3.354,
+   3.92,
+   4.635,
+   5.243,
+   5.928,
+   6.718,
+   8.534
+  ],
+  "blunder_pct": [
+   2.1,
+   4.55,
+   6.12,
+   7.56,
+   10.03,
+   13.11,
+   15.84,
+   18.87,
+   22.42,
+   28.67
+  ],
+  "mean_expected": 2.1419160095335137,
+  "mean_actual": 3.7927584357734756,
+  "ratio": 1.77073163415007
+ },
+ "openings_n_families": 55,
+ "openings_easiest": [
+  {
+   "fam": "Queen's Gambit Declined",
+   "games": 12312,
+   "expected": 2.048,
+   "actual": 4.207,
+   "rating": 1715.349
+  },
+  {
+   "fam": "Slav Defense",
+   "games": 4928,
+   "expected": 2.061,
+   "actual": 3.938,
+   "rating": 1776.003
+  },
+  {
+   "fam": "Semi-Slav Defense",
+   "games": 1881,
+   "expected": 2.082,
+   "actual": 3.349,
+   "rating": 1898.072
+  },
+  {
+   "fam": "Nimzo-Indian Defense",
+   "games": 1638,
+   "expected": 2.103,
+   "actual": 3.258,
+   "rating": 1966.834
+  },
+  {
+   "fam": "Four Knights Game",
+   "games": 7762,
+   "expected": 2.119,
+   "actual": 5.198,
+   "rating": 1350.361
+  },
+  {
+   "fam": "Ruy Lopez",
+   "games": 9721,
+   "expected": 2.12,
+   "actual": 4.268,
+   "rating": 1595.569
+  },
+  {
+   "fam": "Queen's Pawn Game",
+   "games": 36273,
+   "expected": 2.125,
+   "actual": 4.737,
+   "rating": 1558.973
+  },
+  {
+   "fam": "King's Indian Attack",
+   "games": 2262,
+   "expected": 2.125,
+   "actual": 3.917,
+   "rating": 1891.23
+  }
+ ],
+ "openings_hardest": [
+  {
+   "fam": "Modern Defense",
+   "games": 7169,
+   "expected": 2.477,
+   "actual": 5.151,
+   "rating": 1696.178
+  },
+  {
+   "fam": "Englund Gambit",
+   "games": 4800,
+   "expected": 2.486,
+   "actual": 5.91,
+   "rating": 1524.144
+  },
+  {
+   "fam": "Owen Defense",
+   "games": 3395,
+   "expected": 2.504,
+   "actual": 5.459,
+   "rating": 1598.004
+  },
+  {
+   "fam": "Blackmar-Diemer Gambit",
+   "games": 1066,
+   "expected": 2.506,
+   "actual": 6.637,
+   "rating": 1506.845
+  },
+  {
+   "fam": "Rat Defense",
+   "games": 1645,
+   "expected": 2.564,
+   "actual": 5.144,
+   "rating": 1665.276
+  },
+  {
+   "fam": "Grob Opening",
+   "games": 1203,
+   "expected": 2.65,
+   "actual": 6.267,
+   "rating": 1591.508
+  },
+  {
+   "fam": "King's Gambit Declined",
+   "games": 1633,
+   "expected": 2.728,
+   "actual": 6.626,
+   "rating": 1623.511
+  },
+  {
+   "fam": "King's Gambit Accepted",
+   "games": 2503,
+   "expected": 2.794,
+   "actual": 6.157,
+   "rating": 1607.85
+  }
+ ],
+ "openings_corr_expected_actual": 0.6612977065924962
+}
