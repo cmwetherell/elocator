@@ -727,3 +727,16 @@ Predicted/observed mean loss by mover's eval band (cp <-400 / -400..-200 / -200.
   as theory (55% of the >= 5 set; unweighted share by move 3–4 74%, 9–10 25%, 15–16 2%). Student: test 0.3494, within bands 0.3485
   (k=5: 0.3505 / 0.3499); error moves 1–10 / 26–30 / 36–40 −0.61 / +0.39 / +0.69 (k=5 −0.54 / +0.36 / +0.68); start 0.95 (21st).
   The split moves but the result barely does; k=5 kept. (Earlier I had told the user "5 vs 20 changes little" before testing it.)
+
+### EXP-20261209-control-prod-rating — rating experiment and Lichess analyses with the distilled model (final_ctl)
+- Lichess rescore: fleet job lichess-final4, 24.1M positions, $5.53 (EC2 total about $43 of $50).
+- Rating experiment (run_all.py --scorer final_ctl --proxy v1,final_bo,final_sf), game split: C-A -8.4 [-9.0, -8.0],
+  D-C -0.2 [-0.5, +0.1], D-placebo -8.2, D-adj.placebo -0.4 [-0.7, -0.2]; D-D' +5.8, D-D'2 +6.3, D-D'3 (final_sf)
+  +0.0 [-0.3, +0.4]. The distillation neither helps nor hurts rating estimation; the gap to the no-search model comes
+  with the search features. Player split D-C -0.2, D-D' +6.4. Multigame D 152.2 (D' 141.2, D'2 146.9).
+  October holdout: D 261.2 / bias +24, D'2 254.1 / +13, D'3 261.9, D' 262.6 / +62.
+- Lichess per-move Spearman (3M random moves): final_ctl / final_sf / final_bo: <1400 0.446 / 0.443 / 0.456;
+  1400-1999 0.400 / 0.399 / 0.403; 2000+ 0.369 / 0.371 / 0.361 (level 0.340 / 0.341 / 0.308).
+- Openings: expected vs actual across 55 families r = 0.49 (0.63 with final_sf).
+- Queen chart now two panels (all moves; moves 26-35): within moves 26-35 the observed queen gap disappears
+  (3.03 vs 3.03 at 44 units); the model rates queen positions there somewhat easier (2.50 vs 2.77).

@@ -79,22 +79,27 @@ for key, m1, m0 in [("in_check", f("in_check") > 0, f("in_check") == 0), ("fork"
 ent = f("m2_ent_2000"); q = np.quantile(ent, [0.1, 0.9])
 num["entropy_deciles"] = dict(low=float(y[ent <= q[0]].mean()), high=float(y[ent >= q[1]].mean()))
 
-# material x queens
+# material x queens: all moves, and one fixed range of move numbers (26-35), where the queen gap should vanish if it is a
+# timing effect (queen positions with much material occur later in the game than queenless ones)
 mat = f("mat_us") + f("mat_them"); qn = f("queens_us") + f("queens_them")
-fig, ax = plt.subplots(figsize=(3.5, 2.6)); e = [0, 16, 24, 32, 40, 48, 56, 64, 80]; xs = (np.array(e[:-1]) + np.array(e[1:])) / 2
+fig, axs = plt.subplots(1, 2, figsize=(7.0, 2.7), sharey=True); e = [0, 16, 24, 32, 40, 48, 56, 64, 80]; xs = (np.array(e[:-1]) + np.array(e[1:])) / 2
 res = {}
-for lab, sel, c in [("No queens", qn == 0, "#c0632b"), ("Both queens", qn >= 2, PRED)]:
-    xo, oo, po, lo, hi = [], [], [], [], []
-    for (a, b), x in zip(zip(e[:-1], e[1:]), xs):
-        m = sel & (mat >= a) & (mat < b)
-        if m.sum() < 300: continue
-        xo.append(x); oo.append(y[m].mean()); po.append(p[m].mean()); l, h = ci(y[m]); lo.append(l); hi.append(h)
-    ax.fill_between(xo, lo, hi, color=c, alpha=0.15, lw=0); ax.plot(xo, oo, "-o", color=c, ms=3, lw=1.4, label=f"{lab}: observed")
-    ax.plot(xo, po, "--", color=c, lw=1.1, label=f"{lab}: Elocator")
-    res[lab] = dict(x=list(map(float, xo)), obs=np.round(oo, 3).tolist(), pred=np.round(po, 3).tolist())
+for ax, (mlo, mhi, ttl, nmin) in zip(axs, [(1, 999, "(a) All moves", 300), (26, 36, "(b) Moves 26-35 only", 150)]):
+    sub = (mvno >= mlo) & (mvno < mhi); res[ttl] = {}
+    for lab, sel, c in [("No queens", qn == 0, "#c0632b"), ("Both queens", qn >= 2, PRED)]:
+        xo, oo, po, lo, hi, nn = [], [], [], [], [], []
+        for (a, b), x in zip(zip(e[:-1], e[1:]), xs):
+            m = sub & sel & (mat >= a) & (mat < b)
+            if m.sum() < nmin: continue
+            xo.append(x); oo.append(y[m].mean()); po.append(p[m].mean()); l, h = ci(y[m]); lo.append(l); hi.append(h); nn.append(int(m.sum()))
+        ax.fill_between(xo, lo, hi, color=c, alpha=0.15, lw=0); ax.plot(xo, oo, "-o", color=c, ms=3, lw=1.4, label=f"{lab}: observed")
+        ax.plot(xo, po, "--", color=c, lw=1.1, label=f"{lab}: Elocator")
+        res[ttl][lab] = dict(x=list(map(float, xo)), n=nn, obs=np.round(oo, 3).tolist(), pred=np.round(po, 3).tolist())
+    ax.set_title(ttl, fontsize=8.5, loc="left", fontweight="bold"); ax.set_xlabel("Material on the board (pawn units, both sides)")
+    ax.yaxis.grid(True, color=GRID, lw=0.6); ax.set_axisbelow(True)
+res = {**res["(a) All moves"], "moves_26_35": res["(b) Moves 26-35 only"]}
 num["material_queens"] = res
-ax.set_xlabel("Material on the board (pawn units, both sides)"); ax.set_ylabel("Mean Win% loss"); ax.yaxis.grid(True, color=GRID, lw=0.6)
-ax.legend(frameon=False, fontsize=6.2); fig.tight_layout(); fig.savefig(FIG / "diff_material_queens.pdf"); plt.close(fig)
+axs[0].set_ylabel("Mean Win% loss"); axs[0].legend(frameon=False, fontsize=6.2); fig.tight_layout(); fig.savefig(FIG / "diff_material_queens.pdf"); plt.close(fig)
 
 # concept attribution: tree SHAP of the main GBM member, grouped
 C = np.load(OUT / "out/shap_final_5k.npy"); a = np.abs(C).mean(0)

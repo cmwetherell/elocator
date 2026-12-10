@@ -536,6 +536,15 @@
     52.0,
     60.0
    ],
+   "n": [
+    4866,
+    6840,
+    6707,
+    5447,
+    4386,
+    2171,
+    677
+   ],
    "obs": [
     1.497,
     2.053,
@@ -564,6 +573,14 @@
     60.0,
     72.0
    ],
+   "n": [
+    987,
+    2688,
+    4968,
+    7905,
+    14524,
+    52968
+   ],
    "obs": [
     1.801,
     2.606,
@@ -580,18 +597,80 @@
     3.078,
     3.082
    ]
+  },
+  "moves_26_35": {
+   "No queens": {
+    "x": [
+     20.0,
+     28.0,
+     36.0,
+     44.0,
+     52.0
+    ],
+    "n": [
+     1234,
+     2714,
+     2834,
+     1542,
+     261
+    ],
+    "obs": [
+     1.856,
+     2.024,
+     2.678,
+     3.035,
+     3.74
+    ],
+    "pred": [
+     1.942,
+     2.21,
+     2.495,
+     2.766,
+     3.172
+    ]
+   },
+   "Both queens": {
+    "x": [
+     36.0,
+     44.0,
+     52.0,
+     60.0,
+     72.0
+    ],
+    "n": [
+     887,
+     2557,
+     4287,
+     4530,
+     2154
+    ],
+    "obs": [
+     2.057,
+     3.026,
+     3.467,
+     4.079,
+     4.172
+    ],
+    "pred": [
+     2.1,
+     2.495,
+     2.759,
+     3.182,
+     3.743
+    ]
+   }
   }
  },
  "shap_share": {
-  "Pawn structure": 0.021684347980342553,
-  "King safety": 0.024638558131743725,
-  "Mobility and safe moves": 0.029265647723703908,
-  "Tactics (captures, threats, pins, forks, checks)": 0.048523147051637724,
-  "Who stands better (hand-written eval, Maia-2 value)": 0.06109729563825208,
-  "Material and phase": 0.07581758493418672,
-  "Engine search: gap to the next-best moves": 0.13946472662343312,
-  "Human move uncertainty (Maia-2 policy)": 0.1576526372292064,
-  "Maia-2 position embedding (PCA)": 0.21365857975151747,
-  "Engine search: evaluation (depth 6-10, static)": 0.22819747493597634
+  "Pawn structure": 0.015456515112314922,
+  "King safety": 0.019133374538926985,
+  "Mobility and safe moves": 0.028180387097721613,
+  "Tactics (captures, threats, pins, forks, checks)": 0.04544178173065508,
+  "Who stands better (hand-written eval, Maia-2 value)": 0.049904861497633214,
+  "Material and phase": 0.10165837345479752,
+  "Maia-2 position embedding (PCA)": 0.1364884396162362,
+  "Engine search: gap to the next-best moves": 0.13950030926071005,
+  "Human move uncertainty (Maia-2 policy)": 0.16967190272017413,
+  "Engine search: evaluation (depth 6-10, static)": 0.2945640549708303
  }
 }
