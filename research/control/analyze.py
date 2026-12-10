@@ -8,7 +8,7 @@ T = np.load(R / "research/paper_figs/out/test_table.npz", allow_pickle=True); y 
 N = list(T["names"]); f = lambda n: T["X"][:, N.index(n)]
 qn = (f("queens_us") > 0).astype(int) + (f("queens_them") > 0); mat = f("mat_us") + f("mat_them")
 M = {"board only (base)": "qtest_base", "teacher, true move": "ctl_teacher_true", "teacher, move 22": "ctl_teacher_ref",
-     "teacher, averaged": "ctl_teacher_marg", "student, scrambled": "ctl_student_scr", "student, unscrambled": "ctl_student_unscr", "student, cut move 15": "ctl_student_par", "student, theory rule": "ctl_student_book"}
+     "teacher, averaged": "ctl_teacher_marg", "student, scrambled": "ctl_student_scr", "student, unscrambled": "ctl_student_unscr", "student, cut move 15": "ctl_student_par", "student, theory rule": "ctl_student_book", "student, theory rule (20 games)": "ctl_student_book20"}
 P = {k: np.load(R / f"research/harness/preds/{v}.npz")["test"] for k, v in M.items()}
 bands = [(1, 11), (11, 16), (16, 21), (21, 26), (26, 31), (31, 36), (36, 41), (41, 51), (51, 300)]
 rng = np.random.default_rng(0); res = {}
@@ -39,7 +39,7 @@ x0 = np.concatenate([np.asarray(F[i0]), np.asarray(S[i0])])[None, :]
 GR = np.load(D / "games_reached.npy")[np.load(R / "research/harness/split_v2.npz")["test"]]
 print(f"\nstart position: actual {float(s['y'][i0]):.2f} Win%;  test positions in theory (>=5 games, n={int((GR >= 5).sum())}): actual {y[GR >= 5].mean():.2f}")
 files = {"board only (base)": R / "research/sfd10/qtest_base.txt", "student, scrambled": D / "student_scr.txt", "student, unscrambled": D / "student_unscr.txt",
-         "student, cut move 15": D / "student_par.txt", "student, theory rule": D / "student_book.txt"}
+         "student, cut move 15": D / "student_par.txt", "student, theory rule": D / "student_book.txt", "student, theory rule (20 games)": D / "student_book20.txt"}
 for k, mf in files.items():
     if not mf.exists(): continue
     sc = y.mean() / P[k].mean(); p0 = lgb.Booster(model_file=str(mf)).predict(x0)[0]

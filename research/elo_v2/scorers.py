@@ -269,6 +269,13 @@ class FinalSF(Final):
     RAW, PREDS = "raw_final_sf_blend_all.npy", "final_sf"
 
 
+class FinalCtl(Final):
+    """The production model with the move-number control removed by distillation (EXP-20261209-control-prod; spec
+    "final_ctl"). Lichess positions scored on the fleet (job lichess-final4, same row order as lichess-final2/3)."""
+    name = "final_ctl"
+    RAW, PREDS = "raw_final_ctl_blend_all.npy", "final_ctl"
+
+
 def get_scorer(spec):
     if spec == "v1":
         return V1()
@@ -278,6 +285,8 @@ def get_scorer(spec):
         return Final()
     if spec == "final_sf":
         return FinalSF()
+    if spec == "final_ctl":
+        return FinalCtl()
     if spec.startswith("gbm:"):
         path = Path(spec[4:])
         return FeatureGBM(path, "gbm_" + path.stem)

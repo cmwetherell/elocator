@@ -711,3 +711,19 @@ Predicted/observed mean loss by mover's eval band (cp <-400 / -400..-200 / -200.
   Prediction (0.355–0.37) held. Ships by the pre-registered rule (ranks better). Build: build_artifacts.py with
   ELOCATOR_GBMS=ctl_prod_s0,ctl_prod_s1 ELOCATOR_GBM_DIR=research/control ELOCATOR_BLEND=final_ctl; tests/ 10 passed.
   Note: the targets step took 8 h wall clock because the laptop slept; compute is ~15 min.
+
+### EXP-20261209-control-prod-eval: deployment and paper evaluations of final_ctl
+- Fly release v38 (first deploy attempt lost the network mid-upload; retried): cold request after stopping both machines 29.0 s
+  (site cap 50 s); warm 121-position WCC game 3 on /v2/analyze-game 5.6 s; Fly vs laptop identical on 121/121 positions.
+- Elite games (score_v3.py v4 -> v4_* keys; analyze_v3.py): Candidates 10,574 moves Spearman final_ctl 0.310 / final_sf 0.294
+  (diff [+0.008, +0.023]) / without search 0.219 / original 0.134; Pearson 0.262 vs 0.278 ([-0.028, -0.002]); RMSE 3.72 both.
+  WCC 789 moves 0.347 / 0.331 ([-0.007, +0.044]); Pearson 0.364 vs 0.315; RMSE 3.02 vs 3.09. Candidates deciles 0.27 -> 3.66 (13.8x).
+- Matched near-equal middlegames (36,855): final_ctl 0.271 [0.261, 0.281] (within-cell 0.269, lift 4.43x); engine-level
+  subset (19,455) 0.201. final_sf was 0.254 / 0.188.
+- Engine-assisted reference (3,000 test positions): final_ctl Spearman 0.328 / Pearson 0.235 vs engine_EL 0.157 / 0.280.
+- SHAP (ctl_prod_s0, 5,000 test rows): engine evaluation 23%, Maia-2 embedding 21%, Maia-2 policy 16%, engine gaps 14%.
+- Examples (paper Fig. examples): percentiles 12 / 90 / 1 / 83 (final_sf 5 / 100 / 1 / 87). Start position 1.44 (25th pct).
+- Theory threshold check (2026-12-10; quick recipe, same teachers as EXP-20261208-control): >= 20 games marks 5.5% of TRAIN
+  as theory (55% of the >= 5 set; unweighted share by move 3–4 74%, 9–10 25%, 15–16 2%). Student: test 0.3494, within bands 0.3485
+  (k=5: 0.3505 / 0.3499); error moves 1–10 / 26–30 / 36–40 −0.61 / +0.39 / +0.69 (k=5 −0.54 / +0.36 / +0.68); start 0.95 (21st).
+  The split moves but the result barely does; k=5 kept. (Earlier I had told the user "5 vs 20 changes little" before testing it.)

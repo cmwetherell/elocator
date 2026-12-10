@@ -52,7 +52,7 @@ elif st == "targets_partial":
 elif st == "targets_book":
     # Per-position rule: keep the true ply for positions reached in >= BOOK games of data/filtered.pgn (opening theory);
     # every other position gets a ply drawn from the weighted TRAIN plies of non-theory positions. Same own-label rule as partial.
-    BOOK = 5; GR = np.load(D / "games_reached.npy"); Tm = [lgb.Booster(model_file=str(D / f"teacher{k}.txt")) for k in (0, 1)]
+    BOOK = int(sys.argv[2]) if len(sys.argv) > 2 else 5; GR = np.load(D / "games_reached.npy"); Tm = [lgb.Booster(model_file=str(D / f"teacher{k}.txt")) for k in (0, 1)]
     nb = tr[GR[tr] < BOOK]; pool = PLY[nb]; pw = w[nb] / w[nb].sum(); bk = np.zeros(len(y))
     for k in (0, 1):
         idx = H[1 - k]; Xb = X(idx); out = []
@@ -62,11 +62,11 @@ elif st == "targets_book":
             out.append(Tm[k].predict(withp(Xb, p)))
         bk[idx] = np.mean(out, 0)
     keep = tr[(w[tr] >= 50) & (GR[tr] >= BOOK)]; bk[keep] = y[keep]
-    np.savez(D / "targets_book.npz", book=bk); print("theory rows in TRAIN:", int((GR[tr] >= BOOK).sum()), "kept own label:", len(keep))
+    np.savez(D / ("targets_book.npz" if BOOK == 5 else f"targets_book{BOOK}.npz"), book=bk); print("theory rows in TRAIN:", int((GR[tr] >= BOOK).sum()), "kept own label:", len(keep))
 elif st == "student":
     kind = sys.argv[2]
-    tg = np.load(D / "targets_book.npz")["book"] if kind == "book" else np.load(D / "targets_partial.npz")["par"] if kind == "par" else np.load(D / "targets.npz")["scr" if kind == "scr" else "uns"]
-    if kind in ("par", "book"): P["n_jobs"] = 8
+    tg = np.load(D / f"targets_{kind}.npz")["book"] if kind.startswith("book") else np.load(D / "targets_partial.npz")["par"] if kind == "par" else np.load(D / "targets.npz")["scr" if kind == "scr" else "uns"]
+    if kind == "par" or kind.startswith("book"): P["n_jobs"] = 8
     g = lgb.LGBMRegressor(**P).fit(X(tr), tg[tr], sample_weight=w[tr])
     g.booster_.save_model(str(D / f"student_{kind}.txt"))
     np.savez(R / f"research/harness/preds/ctl_student_{kind}.npz", val=g.predict(X(va)), test=g.predict(X(te)))

@@ -28,7 +28,8 @@ CONFIGS = [   # tuning budget cut from 4 configs at lr 0.05 to 2 at lr 0.1 becau
 ]
 COMPARISONS = [("D", "C"), ("C", "A"), ("D", "placebo"), ("D", "placebo_adj"), ("D", "D'"), ("B", "K"), ("A", "K"),
                ("C", "B"), ("D", "A"), ("D'", "C'"), ("C", "C'"), ("D'", "A"),
-               ("D", "D'2"), ("D'2", "C'2"), ("C", "C'2"), ("D'2", "D'")]
+               ("D", "D'2"), ("D'2", "C'2"), ("C", "C'2"), ("D'2", "D'"),
+               ("D", "D'3"), ("D'3", "D'"), ("D'3", "D'2"), ("D'3", "C'3"), ("C", "C'3")]
 LOG = None
 MODEL_CACHE_DIR = OUT
 

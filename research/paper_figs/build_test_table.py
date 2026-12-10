@@ -17,7 +17,7 @@ for job in ("sf19-relabel-all", "sf19-testrel"):
             if k is None or fen[k] is not None: continue
             fen[k], mv[k], ply[k], cb[k], ca[k] = r["fen"], r["move"], r["ply"], r["cp_before"], r["cp_after"]
 assert all(f is not None for f in fen), sum(f is None for f in fen)
-FINAL = sys.argv[1] if len(sys.argv) > 1 else "final_sf"
+FINAL = sys.argv[1] if len(sys.argv) > 1 else "final_ctl"
 p = np.load(R / f"research/harness/preds/{FINAL}.npz")
 el = IsotonicRegression(out_of_bounds="clip", y_min=0.05).fit(p["val"], y[va]).predict(p["test"])
 F = np.load(R / "research/gbm_search/out/feats_v3m_v2.npy", mmap_mode="r"); names = json.load(open(R / "research/gbm_search/out/feats_v3m_v2.names.json"))

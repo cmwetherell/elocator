@@ -1,7 +1,8 @@
 """Figures and numbers for the paper's final model, on split_v2 (Stockfish 19 test labels) and registered preds.
 Run: ELOCATOR_SPLIT=v2 python3 research/paper_figs/make_figs_final.py
 Writes paper/figures/final_*.pdf and research/paper_figs/numbers_final.json.
-Final model = final_sf (with Stockfish search inputs); NOSEARCH = ridge_final2 (the same pipeline without them)."""
+Final model = final_ctl (Stockfish search inputs, move-number control removed by distillation; EXP-20261209-control-prod);
+SF = final_sf (the same inputs trained on raw labels); NOSEARCH = ridge_final2 (the pipeline without search inputs)."""
 import json, os, sys
 from pathlib import Path
 import numpy as np
@@ -13,7 +14,7 @@ ROOT = Path(__file__).resolve().parents[2]; sys.path.insert(0, str(ROOT / "resea
 FIG = ROOT / "paper/figures"; OUTJ = Path(__file__).parent / "numbers_final.json"
 tr, va, te, y = harness.load_split(); yv, yt = y[va], y[te]
 P = lambda n: np.load(ROOT / f"research/harness/preds/{n}.npz")
-FINAL, ORIG, NOSEARCH = "final_sf", "v1_deployed", "ridge_final2"
+FINAL, ORIG, NOSEARCH, SF = "final_ctl", "v1_deployed", "ridge_final2", "final_sf"
 plt.rcParams.update({"font.size": 9, "axes.spines.top": False, "axes.spines.right": False, "figure.dpi": 200})
 C = {"final": "#1f5fa8", "orig": "#c0632b", "gbm": "#5a9e4b", "nn": "#8a5cb8", "nos": "#8fb3d9"}
 num = {}
@@ -88,7 +89,7 @@ fig.tight_layout(); fig.savefig(FIG / "final_matched_middlegames.pdf"); plt.clos
 
 # 4. results table (split_v2 registrations) with paired CIs vs the original model and vs the final model
 TABLE = [ORIG, "p2_simple9", "p2_board42", "p2_board74", "p2_maia53", "gbm2_lr05", NOSEARCH, "sf_searchonly", "sfd10_static", "sfd10_d6", "sfd10_d8",
-         "sfd10_d10", "sfd10_all", "nn3_ens13", "sf_final_s0", "sf_final_s1", FINAL]
+         "sfd10_d10", "sfd10_all", "nn3_ens13", "sf_final_s0", "sf_final_s1", SF, "ctl_prod_s0", "ctl_prod_s1", FINAL]
 num["table"] = {}
 for k in TABLE:
     r = harness.evaluate(k, ref=ORIG, record=False); r2 = harness.evaluate(k, ref=FINAL, record=False) if k != FINAL else {}
@@ -98,7 +99,7 @@ for k in TABLE:
 num["constant_baseline"] = {k: v for k, v in R[FINAL].items() if k.endswith("_const") or k.endswith("_zero")}
 num["search_vs_none"] = {k: harness.evaluate(k, ref="gbm2_lr05", record=False)["d_spearman_ci"] for k in ("sfd10_static", "sfd10_d6", "sfd10_d8", "sfd10_d10", "sfd10_all")}
 num["search_steps"] = {f"{a} - {b}": harness.evaluate(a, ref=b, record=False)["d_spearman_ci"] for a, b in
-                       [("sfd10_d8", "sfd10_d6"), ("sfd10_d10", "sfd10_d8"), ("sfd10_all", "sfd10_d10"), ("sf_searchonly", NOSEARCH), (FINAL, "nn3_ens13")]}
+                       [("sfd10_d8", "sfd10_d6"), ("sfd10_d10", "sfd10_d8"), ("sfd10_all", "sfd10_d10"), ("sf_searchonly", NOSEARCH), (SF, "nn3_ens13"), (FINAL, SF)]}
 json.dump(num, open(OUTJ, "w"), indent=1)
 
 # 5. data scaling: board + Maia-2 GBM, trees chosen by val Spearman, lr 0.05 (random shares of train, and original positions only)
@@ -117,7 +118,7 @@ num["scaling_boot"] = {f"{a} - {b}": harness.evaluate(a, ref=b, record=False)["d
 # 6. elite games: Candidates 2026 (Open + Women's), deciles of each model's prediction, game-cluster bootstrap
 D = ROOT / "research/candidates"; rows = [json.loads(l) for l in open(D / "positions.jsonl")]
 ya = np.array([r["loss"] for r in rows]); game = np.array([f'{r["section"]}-{r["round"]}-{r["game"]}' for r in rows]); Sc = np.load(D / "scores.npz")
-pred = {"orig": Sc["v1_raw"], "nos": Sc["v2_expected"], "final": Sc["v3_expected"]}
+pred = {"orig": Sc["v1_raw"], "nos": Sc["v2_expected"], "sf": Sc["v3_expected"], "final": Sc["v4_expected"]}
 G = np.unique(game); gi = {g: np.where(game == g)[0] for g in G}; rg = np.random.default_rng(0)
 fig, ax = plt.subplots(figsize=(4.6, 3.0)); x = np.arange(1, 11); num["candidates_deciles"] = {}
 for key, lab, colr, dx in [("orig", "Original model", C["orig"], -0.27), ("nos", "Without search inputs", C["nos"], 0), ("final", "Elocator", C["final"], 0.27)]:
