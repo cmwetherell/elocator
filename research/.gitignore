@@ -29,3 +29,4 @@ fleet/logs/
 sfd10/*.txt
 sfd10/chunks/
 sfd10/*.tgz
+control/*.txt

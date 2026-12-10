@@ -650,3 +650,64 @@ Predicted/observed mean loss by mover's eval band (cp <-400 / -400..-200 / -200.
   Multigame: D' 141.2, D'2 146.9, D 151.4. The best difficulty ranker is not the best rating-estimation input; the gap
   is largest at both rating extremes (D-D'2 +12.4 below 1200, +24.3 at 2400+). Cause not established. Lichess per-move
   Spearman: final_sf vs final_bo 0.371 vs 0.361 at 2000+, 0.443 vs 0.456 below 1400.
+
+### EXP-20261208-queens — queen-state feature (user request)
+- Question: the paper's material-by-queens panel shows the final model under-predicting loss with both queens on at 40–64 pawn units of material (obs 3.39 vs pred 2.99). Does an explicit queen-state feature fix it?
+- Arms (train_arm.py, lr 0.1, 2,000 trees, all 31 SF columns, same split): `qtest_base` vs `qtest_queens` (+ queen state 0/1/2 sides with a queen, + material without queens).
+- Result: test Spearman 0.3272 → 0.3250 (Δ −0.0023 [−0.0046, +0.0001]); Pearson 0.275 → 0.256 (Δ −0.019 [−0.038, +0.008]); Tweedie 4.206 → 4.192. Mean prediction per queen × material bin unchanged to ±0.03. **No gain; not adopted.** The 127 board features already contain queens_us, queens_them and material.
+- Diagnosis: the gap follows the move number, not the queens. Final-model error (obs − pred) by move: moves 1–10 −0.53, 11–15 −0.27, 21–25 +0.14, 26–35 +0.28, 36–40 +0.42 (+0.98 with both queens on), 41–50 +0.10 to +0.17. Over-prediction in the opening (preparation) and under-prediction before the move-40 time control (clock pressure), both invisible from the board. Positions reaching move 30–40 with queens on are where time trouble is most expensive.
+
+### EXP-20261208-control — move number as a control variable, removed by distillation (user's method)
+- Teachers: GBM (127 board+Maia-2 + 31 SF + ply), 2-fold cross-fit on TRAIN halves, lr 0.1, 2,000 trees. Ply from the game records (FEN counters of replayed games; test plies match test_table).
+- Targets: each teacher predicts the other half (a) with true ply ("unscrambled"), (b) twice with ply drawn from the weighted marginal TRAIN ply distribution, independent of the board ("scrambled"), mean of the two.
+- Students: same GBM recipe, 158 features, no ply, fit to the targets. Code: research/control/distill.py, analyze.py; analysis.json.
+- TEST (base = qtest_base, same recipe on raw labels, no ply):
+
+  | model | ρ | ρ within move bands | error by move, moves 1–10 → 36–40 |
+  |---|---|---|---|
+  | board only (base) | 0.3272 | 0.3236 | −0.34 → +0.42 |
+  | teacher, true move | 0.3427 | 0.3406 | −0.40 → +0.32 |
+  | teacher, averaged over moves | 0.3389 | 0.3385 | −0.71 → +0.72 |
+  | student, scrambled | **0.3491** | **0.3488** | −0.73 → +0.71 |
+  | student, unscrambled | 0.3517 | 0.3500 | −0.42 → +0.47 |
+
+  Within-band ρ, scrambled student − base: +0.025 [+0.023, +0.027].
+- Reading: (1) the scrambled student matches the averaged teacher's error-by-move curve, so the move effect is removed (it now shows up as residual, as intended); the unscrambled student re-learns it through board proxies, as predicted. (2) Most of the ranking gain is from distillation itself (soft targets are far less noisy than one human move): the unscrambled student is as good. Removing the move effect costs ~0.001 within bands. (3) Start position: base 0.79 Win% (19th pct), scrambled student 2.66 (56th pct), unscrambled 2.11 (47th) vs observed 0.59. Full scrambling removes preparation too, and cross-fitting loses the one heavily weighted start-position row.
+- Follow-up (same day): which positions keep their move number?
+  - Counted, for every position in the first 30 moves of all 2,463,590 games in data/filtered.pgn, how many games reached it (research/control/count_positions.py; 84.7M distinct positions; start position = all games). Share of training positions reached in >= 5 games: moves 3–4 92%, 9–10 50%, 13–14 16%, 15–16 8%, 19–20 1%, after move 25 ~0.
+  - Variants (same teachers): "cut move 15" keeps the true ply below ply 30 and scrambles among later plies; "theory rule" keeps the true ply only for positions reached in >= 5 games and scrambles the rest among non-theory plies. Both keep their own label for opening rows that are the mean of >= 50 games.
+
+  | student | ρ | ρ within move bands | error, moves 1–10 / 26–30 / 36–40 | start position (actual 0.59) |
+  |---|---|---|---|---|
+  | scrambled (all) | 0.3491 | 0.3488 | −0.73 / +0.41 / +0.71 | 2.66 (56th pct) |
+  | cut move 15 | 0.3501 | 0.3494 | −0.40 / +0.27 / +0.61 | 0.95 (21st) |
+  | theory rule | 0.3505 | 0.3499 | −0.54 / +0.36 / +0.68 | 0.95 (21st) |
+  | unscrambled | 0.3517 | 0.3500 | −0.42 / +0.22 / +0.47 | 2.11 (47th) |
+
+  - Reading: ranking is the same for all variants. The theory rule removes almost all of the clock effect (close to full scrambling at moves 26–40) while keeping known opening positions easy; the move-15 cutoff leaves more of the clock effect in. **Preferred: theory rule** (one data-grounded parameter, no hand-picked move).
+
+### EXP-20261209-control-prod — production model: theory-rule distillation at full strength (pre-registered)
+- Why: EXP-20261208-control. The user approved the full pipeline ("Yes go!"): build, deploy, rescore, rating experiment, paper.
+- Plan fixed now, before any result:
+  1. Teachers: 127 board+Maia-2 + 31 SF + ply, 2-fold cross-fit on the same TRAIN halves (rng 0), lr 0.05, up to 6,000 trees,
+     tree count by VAL Spearman with the true ply; teacher k: seed k, colsample 0.8.
+  2. Targets: theory rule (true ply kept for positions reached in >= 5 games of data/filtered.pgn; others get a ply drawn from
+     the weighted TRAIN plies of non-theory positions), mean over 4 draws; theory rows that are the mean of >= 50 games keep
+     their own label.
+  3. Students: 158 features (no ply), lr 0.05, up to 6,000 trees by VAL Spearman against the real labels; two members as in
+     final_sf (seed 0 / colsample 0.8, seed 1 / colsample 0.6).
+  4. Blend, isotonic calibration and percentiles on VAL exactly as final_sf (build_artifacts.py, ridge 1.0 on log1p).
+  5. Test read once, after the build: paired bootstrap vs final_sf (overall and within move bands), error by move band,
+     start position. Ship unless it ranks worse than final_sf.
+- Prediction: test Spearman 0.355-0.37 (quick-recipe student +0.023 over its quick base; final_sf 0.343).
+- Result (2026-12-10). Teachers: 6,000 trees each (VAL Spearman with true ply 0.341 / 0.345, still rising). Students: trees by
+  VAL Spearman 1,500 (s0) and 2,000 (s1) of 6,000; test 0.3600 / 0.3600. Raw targets average 1.49 vs labels 2.70: every raw
+  GBM here under-predicts the mean (sf_final_s0 1.77, final_sf blend 1.25); the isotonic step on VAL maps to Win%.
+  **final_ctl (ridge of ctl_prod_s0 + ctl_prod_s1), test: Spearman 0.3603, Pearson 0.270, lift 8.04x, Tweedie 4.261.**
+  vs final_sf: Spearman +0.017 [+0.015, +0.019]; within move bands 0.3616 vs 0.3417, +0.020 [+0.018, +0.022].
+  The trade: Pearson 0.270 vs 0.283 (within bands 0.275 vs 0.284), RMSE 5.993 vs 5.969 (after per-band offsets 5.979 vs 5.962).
+  Calibrated error by move, moves 1–10 / 26–30 / 36–40: final_ctl −0.65 / +0.40 / +0.59; final_sf −0.53 / +0.28 / +0.42 (the move
+  effect now sits in the residual, as intended). Start position 1.44 Win% (25th pct; final_sf 22nd).
+  Prediction (0.355–0.37) held. Ships by the pre-registered rule (ranks better). Build: build_artifacts.py with
+  ELOCATOR_GBMS=ctl_prod_s0,ctl_prod_s1 ELOCATOR_GBM_DIR=research/control ELOCATOR_BLEND=final_ctl; tests/ 10 passed.
+  Note: the targets step took 8 h wall clock because the laptop slept; compute is ~15 min.

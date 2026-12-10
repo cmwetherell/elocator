@@ -4,26 +4,26 @@
   "gbm_2"
  ],
  "research_members": [
-  "sf_final_s0",
-  "sf_final_s1"
+  "ctl_prod_s0",
+  "ctl_prod_s1"
  ],
  "coef": [
-  0.1657420440450391,
-  0.18433827398296854
+  0.18298643474233442,
+  0.16950689058690793
  ],
- "intercept": 0.7489010762916695,
+ "intercept": 0.7489010762916828,
  "mu": [
-  0.8952040190532256,
-  0.9028370554554614
+  0.8107415441193351,
+  0.809515459613117
  ],
  "sd": [
-  0.4865695278477439,
-  0.488860086713192
+  0.42551466341776706,
+  0.42573291089193427
  ],
  "formula": "pred = expm1(intercept + sum_i coef_i * (log1p(max(p_i, 0)) - mu_i) / sd_i)",
  "check": {
   "max_abs_diff_val": 0.0,
   "max_abs_diff_test": 0.0,
-  "reference": "research/harness/preds/final_sf.npz"
+  "reference": "research/harness/preds/final_ctl.npz"
  }
 }

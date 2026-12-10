@@ -40,7 +40,10 @@ NN = os.environ.get("ELOCATOR_NN", "")  # "" = no NN member (EXP-20261208-final-
 BLEND = os.environ.get("ELOCATOR_BLEND", "final_sf")
 SPLIT = {"v1": "split_v1.npz", "v2": "split_v2.npz"}[os.environ.get("ELOCATOR_SPLIT", "v2")]
 LEDGER = ["EXP-20261206-gbm-v3", "EXP-20261206-maia2", "EXP-20261206-nn-search", "EXP-20261207-sf19-relabel", "EXP-20261207-sfd10",
-          "EXP-20261208-nn-sf", "EXP-20261208-final-sf"]
+          "EXP-20261208-nn-sf", "EXP-20261208-final-sf", "EXP-20261208-control", "EXP-20261209-control-prod"]
+GBM_LEDGER = os.environ.get("ELOCATOR_GBM_LEDGER", "EXP-20261209-control-prod")
+TRAINING = os.environ.get("ELOCATOR_TRAINING", "GBMs distilled from move-number teachers (2-fold cross-fit; move number kept for opening-theory "
+                          "positions reached in >= 5 games, scrambled otherwise; research/control/prod.py); the served GBMs never see the move number")
 MAIA_SRC = R / "maia2" / "models" / "rapid_model.pt"
 MAIA_SHA = "65aae8465eed5e65df66a24ea7370715579f9e5435098d06fe18bdb1e267e997"  # pinned in maia2 0.11.0 model.py
 MAIA_URL = "https://drive.google.com/uc?id=1gbC1-c7c0EQOPPAVpGWubezeEW8grVwc"
@@ -80,9 +83,9 @@ def main():
     names = names + sf_cols[0]
     json.dump(names, open(OUT / "gbm_feature_names.json", "w"))
     for gn, src in zip(gnames, GBMS):
-        prov[f"{gn}.txt.gz"] = dict(ledger="EXP-20261208-final-sf", source=str((GBM_DIR / f"{src}.txt").relative_to(ROOT)),
+        prov[f"{gn}.txt.gz"] = dict(ledger=GBM_LEDGER, source=str((GBM_DIR / f"{src}.txt").relative_to(ROOT)),
                                  what=f"LightGBM Tweedie (p=1.5) booster; {len(names)} columns; predict() returns the expected Win% loss")
-    prov["gbm_feature_names.json"] = dict(ledger="EXP-20261208-final-sf", source="feats_v3m.names.json + <gbm>.cols.json",
+    prov["gbm_feature_names.json"] = dict(ledger=GBM_LEDGER, source="feats_v3m.names.json + <gbm>.cols.json",
                                           what="GBM column order: feats_v3 (74), Maia-2 (53, prefixed m2_), Stockfish (sf_features.NAMES subset)")
 
     # 2. NN ensemble
@@ -175,7 +178,7 @@ def main():
                        depth=sf_features.MAX_DEPTH, depths_used=list(sf_features.DEPTHS), clear_hash="ucinewgame before every position",
                        static_eval="`eval` command (NNUE, no search)", install="Dockerfile (official sf_19 release binary)"),
         pipeline=[f"feats_v3 (74 board features) + Maia-2 rapid features (53) + Stockfish search features ({len(sf_cols[0])} of 31) "
-                  f"-> LightGBMs {GBMS} (trees chosen by val Spearman)",
+                  f"-> LightGBMs {GBMS} (trees chosen by val Spearman)", *([f"training: {TRAINING}"] if TRAINING else []),
                   *([f"13-member ResNet ensemble ({NN}, geometric mean)"] if NN else []),
                   "ridge blend on log1p scale (blend.json)", "isotonic calibration to Win% points (calibration.json)",
                   "difficulty_percentile 1-100 against VAL (percentiles.json)"],

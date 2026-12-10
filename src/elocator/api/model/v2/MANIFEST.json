@@ -1,14 +1,14 @@
 {
  "model": "elocator-v3",
- "built": "2026-12-08 10:58 EST",
- "blend_name": "final_sf",
+ "built": "2026-12-09 21:43 PST",
+ "blend_name": "final_ctl",
  "research_runs": {
   "gbms": [
-   "sf_final_s0",
-   "sf_final_s1"
+   "ctl_prod_s0",
+   "ctl_prod_s1"
   ],
   "nn": null,
-  "blend": "final_sf"
+  "blend": "final_ctl"
  },
  "target": "expected Win% loss of the move a strong human (OTB 2000+) plays, from the position alone; label Win% = 50 + 50*(2/(1+10^(-cp/400)) - 1), Stockfish 19, depth 20 / 10 s cap",
  "ledger_ids": [
@@ -18,7 +18,9 @@
   "EXP-20261207-sf19-relabel",
   "EXP-20261207-sfd10",
   "EXP-20261208-nn-sf",
-  "EXP-20261208-final-sf"
+  "EXP-20261208-final-sf",
+  "EXP-20261208-control",
+  "EXP-20261209-control-prod"
  ],
  "stockfish": {
   "version": "Stockfish 19",
@@ -36,7 +38,8 @@
   "install": "Dockerfile (official sf_19 release binary)"
  },
  "pipeline": [
-  "feats_v3 (74 board features) + Maia-2 rapid features (53) + Stockfish search features (31 of 31) -> LightGBMs ['sf_final_s0', 'sf_final_s1'] (trees chosen by val Spearman)",
+  "feats_v3 (74 board features) + Maia-2 rapid features (53) + Stockfish search features (31 of 31) -> LightGBMs ['ctl_prod_s0', 'ctl_prod_s1'] (trees chosen by val Spearman)",
+  "training: GBMs distilled from move-number teachers (2-fold cross-fit; move number kept for opening-theory positions reached in >= 5 games, scrambled otherwise; research/control/prod.py); the served GBMs never see the move number",
   "ridge blend on log1p scale (blend.json)",
   "isotonic calibration to Win% points (calibration.json)",
   "difficulty_percentile 1-100 against VAL (percentiles.json)"
@@ -50,30 +53,30 @@
   "n_test": 118230
  },
  "harness_test_metrics": {
-  "name": "final_sf",
-  "time": "2026-12-08 10:57",
-  "notes": "EXP-20261208-final-sf: ridge(1.0) on log1p of sf_final_s0 + sf_final_s1, fit on VAL; nn3_ens13 dropped by the pre-registered rule (lowers VAL Spearman 0.3429 -> 0.3341, raises VAL Pearson 0.287 -> 0.310)",
+  "name": "final_ctl",
+  "time": "2026-12-10 00:42",
+  "notes": "ridge(1.0) on log1p(y), val-fit, val-standardized log preds of ['ctl_prod_s0', 'ctl_prod_s1']; coef [0.183, 0.1695] intercept 0.7489; mu [0.8107, 0.8095] sd [0.4255, 0.4257]",
   "split": "split_v2",
-  "spearman": 0.34302680489942877,
-  "pearson": 0.2841636981848831,
-  "lift": 9.502384353239151,
-  "d1": 0.6619213228453016,
-  "d10": 6.289830821280555,
-  "rmse": 5.969347916650095,
-  "mae": 2.9933600429972973,
-  "tweedie": 4.209405002122312,
-  "calib_err_decile": 0.053190287376447265,
+  "spearman": 0.3602947528990647,
+  "pearson": 0.2710042407105381,
+  "lift": 8.041925626736347,
+  "d1": 0.7671347881248414,
+  "d10": 6.16924091178212,
+  "rmse": 5.993040671391662,
+  "mae": 2.9914175812600603,
+  "tweedie": 4.260763906899355,
+  "calib_err_decile": 0.061032787975702094,
   "rmse_const": 6.223691970758386,
   "mae_zero": 2.7024717119174486,
   "tweedie_const": 4.827102976234429,
-  "ref": "ridge_final2",
+  "ref": "v1_deployed",
   "d_spearman_ci": [
-   0.07935706396510817,
-   0.08692531129349226
+   0.2304466177000541,
+   0.24199996923616612
   ],
   "d_pearson_ci": [
-   0.04417751827777448,
-   0.06009937367950938
+   0.10329714184293592,
+   0.1286250197557322
   ]
  },
  "files": {
@@ -83,35 +86,35 @@
    "what": "Maia-2 MIT license (github.com/CSSLab/maia2 main), kept with the redistributed weights"
   },
   "blend.json": {
-   "sha256": "a74d1801b2ce6260e9c6f906af6046dd5a654ec261d265833ba3f7c643420249",
-   "bytes": 520,
-   "ledger": "research/harness/blend.py (results.jsonl row final_sf)",
+   "sha256": "edd6f502ecd077b6a0fca4ea9844f1c4800630cba1ad768ba344a66cf0529002",
+   "bytes": 524,
+   "ledger": "research/harness/blend.py (results.jsonl row final_ctl)",
    "what": "ridge(1.0) on log1p(y), refit on VAL to full precision (ledger notes are rounded)"
   },
   "calibration.json": {
-   "sha256": "94a1f75dbf610e6b3d3e0a633ebdf35b1d61111734cf25a9ea5cf59e2e40195c",
-   "bytes": 6396,
+   "sha256": "2f896e04dfd320c760ed3c58c437d9a393143c75dde5b0f66ff6b92d069dfe79",
+   "bytes": 5475,
    "ledger": "harness.unit_metrics",
-   "what": "161 isotonic thresholds"
+   "what": "137 isotonic thresholds"
   },
   "gbm_1.txt.gz": {
-   "sha256": "139d830b0dbe7ed92b10e9dd27c6a90e438a23c0cc05abcbf62aef9e95cda8f0",
-   "bytes": 77495063,
-   "ledger": "EXP-20261208-final-sf",
-   "source": "research/sfd10/sf_final_s0.txt",
+   "sha256": "bca222a8c84b2c96bc79f876c1562d9f2e8162c626b4d85e347f600ebabcbd57",
+   "bytes": 19469347,
+   "ledger": "EXP-20261209-control-prod",
+   "source": "research/control/ctl_prod_s0.txt",
    "what": "LightGBM Tweedie (p=1.5) booster; 158 columns; predict() returns the expected Win% loss"
   },
   "gbm_2.txt.gz": {
-   "sha256": "217865a5f4c11f6828b785793f0064127d7356b039db412ed8f8a4fac96cf98c",
-   "bytes": 77413867,
-   "ledger": "EXP-20261208-final-sf",
-   "source": "research/sfd10/sf_final_s1.txt",
+   "sha256": "936f4cfda675adb4332e75211e35f47316145ea775137f31fcac973eb3618164",
+   "bytes": 25934703,
+   "ledger": "EXP-20261209-control-prod",
+   "source": "research/control/ctl_prod_s1.txt",
    "what": "LightGBM Tweedie (p=1.5) booster; 158 columns; predict() returns the expected Win% loss"
   },
   "gbm_feature_names.json": {
    "sha256": "2c6da4ce8d4c40c63d2a4cb714ab6ef57dd46de7fc730f09a5bbf2fdeae66c12",
    "bytes": 2328,
-   "ledger": "EXP-20261208-final-sf",
+   "ledger": "EXP-20261209-control-prod",
    "source": "feats_v3m.names.json + <gbm>.cols.json",
    "what": "GBM column order: feats_v3 (74), Maia-2 (53, prefixed m2_), Stockfish (sf_features.NAMES subset)"
   },
@@ -137,8 +140,8 @@
    "what": "Maia-2 rapid model state dict only (optimizer state removed, `module.` prefix stripped, unused fc_2 side-info head dropped); float32 values unchanged"
   },
   "percentiles.json": {
-   "sha256": "cdca5d7b635b1656078d3257c93ccb1fb6c888889aceb70885cb645c708b21a2",
-   "bytes": 19725,
+   "sha256": "3fe4fe646409e57d2607e4cee4a8f2f564f4770e9dcec3b2bdd0763b47f2135d",
+   "bytes": 19912,
    "ledger": "this build",
    "what": "1,000 VAL quantiles of expected_loss"
   }
