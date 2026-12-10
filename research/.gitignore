@@ -30,3 +30,7 @@ sfd10/*.txt
 sfd10/chunks/
 sfd10/*.tgz
 control/*.txt
+fairplay/*.pkl
+fairplay/*.json
+fairplay/otb/*.pkl
+fairplay/otb/games.jsonl

@@ -740,3 +740,20 @@ Predicted/observed mean loss by mover's eval band (cp <-400 / -400..-200 / -200.
 - Openings: expected vs actual across 55 families r = 0.49 (0.63 with final_sf).
 - Queen chart now two panels (all moves; moves 26-35): within moves 26-35 the observed queen gap disappears
   (3.03 vs 3.03 at 44 units); the model rates queen positions there somewhat easier (2.50 vs 2.77).
+
+### EXP-20261210-fairplay — outlier screens with Elocator difficulty (user request)
+- Method: per move, peers = same rating bin x time control x Elocator difficulty vigintile; near-best = loss < 1 Win%;
+  per player-game zm (near-best matching), zl (loss vs peers), combo = (zm + zl) scaled; eligible: ply >= 16, |eval| <= 400 cp
+  (Lichess) / 300 cp (OTB). Code: research/fairplay/.
+- Lichess (March 2026, 244K player-games with >= 20 eligible moves), validated against Lichess ToS flags (public API):
+  top 50 distinct players by game zm 22 banned (44%), same ranking without difficulty 3 (6%); combo 21 / 57 in top 150;
+  random players 2%. Top 20 players by multi-game zm: 9 banned. Streak statistics are weak (most improbable run 4/50,
+  longest run 0/50): long accurate runs come from technical endgames.
+- CaissaBase (snapshot to 2022; SF19 depth 18 + Elocator on every position; fleet otb-fairplay, $1.74): Niemann 1,405
+  games (890 player-games scored), sanctioned players (Rausis, Nigalidze; Ivanov), 6,879 random 2015-2023 2200-2800
+  reference games. Time control is a large confound (reference classical +0.53 vs rapid/online -0.64 before matching).
+  With peers matched on time control: Niemann mean +0.03 (aggregate z +0.2; classical -0.6); Rausis -0.03 (classical
+  2013-19 +2.3); Nigalidze +0.03. The method has little power for OTB cheating of the selective kind.
+  Niemann's most extreme game (Titled Tuesday 2020-08-11 vs Livaic, combo +3.20) is below the median maximum of 890
+  random reference games (+3.37); 13 top-1% games vs 8.9 expected (P = 0.12). Online 2020 games mean +0.31 (z +2.3),
+  2021-22 online +0.01. Carlsen-Niemann Sinquefield 2022: combo +1.80, rank 43 of 890.
